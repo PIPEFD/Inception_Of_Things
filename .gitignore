@@ -22,3 +22,6 @@ id_*
 
 # Ansible
 infra/ansible/inventory.ini
+
+# Windows: marca que añade a los ficheros descargados y que WSL ve como fichero aparte
+*:Zone.Identifier
