@@ -1,0 +1,353 @@
+// Modelo único del proyecto. Todas las vistas (vistas.c4) salen de aquí,
+// así que un nombre o una relación se cambia en un solo sitio.
+//
+// "<login>" es el login de 42 de uno de nosotros: el subject exige que
+// las máquinas se llamen <login>S y <login>SW.
+
+model {
+
+  // ───────────── Personas ─────────────
+
+  equipo = persona 'Nosotros' {
+    description 'Los dos autores. Construimos el proyecto, lo desplegamos y comprobamos que funciona.'
+    icon bootstrap:people-fill
+  }
+
+  jurado = persona 'Jurado RNCP' {
+    description 'Lee la documentación y las decisiones. Puede que no ejecute nada.'
+    icon bootstrap:mortarboard-fill
+  }
+
+  // ───────────── Sistemas externos ─────────────
+
+  azure = externo 'Azure' {
+    technology 'Microsoft'
+    description 'Nube de Microsoft. Solo la usa la versión azure.'
+    icon tech:azure
+  }
+
+  github = externo 'GitHub' {
+    technology 'Repositorios Git'
+    description 'Guarda el repositorio del proyecto y el repositorio público que lee Argo CD en p3.'
+    icon tech:github-icon
+  }
+
+  dockerhub = externo 'Docker Hub' {
+    technology 'Registro de imágenes'
+    description 'Registro público de imágenes. De aquí sale la aplicación de p3 (v1 y v2).'
+    icon tech:docker-icon
+  }
+
+  descargas = externo 'Instaladores y box' {
+    description 'De dónde se bajan K3s, K3d, Argo CD, GitLab y el box de Vagrant.'
+    icon bootstrap:cloud-download
+  }
+
+  // ───────────── El sistema ─────────────
+
+  iot = sistema 'Inception-of-Things' {
+    technology 'K3s, K3d, Argo CD, GitLab'
+    description 'Las tres partes obligatorias del subject, el bonus y las herramientas que las despliegan.'
+    icon tech:kubernetes
+
+    // ── Puesto de mando: lo que lanza y prepara todo ──
+    mando = parte 'Puesto de mando' {
+      technology 'Make, Terraform, Ansible, Vagrant'
+      description 'Un solo punto de entrada para las dos versiones: azure y local.'
+      icon tech:gnu
+
+      make = pieza 'Makefile' {
+        technology 'GNU Make'
+        description 'Punto de entrada. Elige versión (azure o local) y encadena los pasos.'
+        icon tech:gnu
+      }
+      terraform = pieza 'Terraform' {
+        description 'Crea la instancia en Azure. No interviene en la versión local.'
+        icon tech:terraform
+      }
+      ansible = pieza 'Ansible' {
+        description 'Comprueba qué le falta a la máquina y lo instala.'
+        icon tech:ansible
+      }
+      vagrant = pieza 'Vagrant' {
+        description 'Crea las máquinas virtuales de p1 y p2 a partir de un Vagrantfile.'
+        icon tech:vagrant
+      }
+    }
+
+    // ── p1 ──
+    p1 = parte 'p1: dos máquinas, un clúster' {
+      technology 'Vagrant y K3s'
+      description 'K3s repartido en dos máquinas virtuales creadas con Vagrant.'
+      icon tech:k3s
+
+      servidor = pieza '<login>S' {
+        technology 'K3s server'
+        description 'K3s en modo server. IP 192.168.56.110.'
+        icon tech:k3s
+
+        kubectl = objeto 'kubectl' {
+          description 'Programa con el que se le pregunta y se le ordena al clúster.'
+          icon bootstrap:terminal
+        }
+        api = objeto 'API de Kubernetes' {
+          technology 'kube-apiserver'
+          description 'La puerta de entrada: todo pasa por aquí.'
+          icon tech:kubernetes
+        }
+        datos = objeto 'Almacén de estado' {
+          technology 'SQLite'
+          description 'Donde el clúster apunta qué debería existir.'
+          icon tech:sqlite
+        }
+        planificador = objeto 'Planificador' {
+          technology 'kube-scheduler'
+          description 'Decide en qué máquina se ejecuta cada pod.'
+          icon tech:kubernetes
+        }
+        controladores = objeto 'Controladores' {
+          description 'Vigilan que lo que hay coincida con lo que se pidió.'
+          icon bootstrap:arrow-repeat
+        }
+        kubelet = objeto 'kubelet' {
+          technology 'Parte de Kubernetes'
+          description 'El encargado de la máquina: arranca lo que le toca.'
+          icon tech:kubernetes
+        }
+        contenedores = objeto 'containerd' {
+          description 'Ejecuta los contenedores.'
+          icon bootstrap:box-seam
+        }
+        red = objeto 'Flannel' {
+          technology 'Red de pods'
+          description 'Red que comunica los pods de máquinas distintas.'
+          icon tech:flannel
+        }
+        extras = objeto 'Añadidos de K3s' {
+          technology 'CoreDNS, Traefik, ServiceLB'
+          description 'Vienen de serie: CoreDNS, Traefik, ServiceLB y otros.'
+          icon tech:traefik-proxy
+        }
+      }
+
+      agente = pieza '<login>SW' {
+        technology 'K3s agent'
+        description 'K3s en modo agent. IP 192.168.56.111.'
+        icon tech:k3s
+
+        kubelet = objeto 'kubelet' {
+          technology 'Parte de Kubernetes'
+          description 'El encargado de la máquina: arranca lo que le toca.'
+          icon tech:kubernetes
+        }
+        contenedores = objeto 'containerd' {
+          description 'Ejecuta los contenedores.'
+          icon bootstrap:box-seam
+        }
+        red = objeto 'Flannel' {
+          technology 'Red de pods'
+          description 'Red que comunica los pods de máquinas distintas.'
+          icon tech:flannel
+        }
+      }
+    }
+
+    // ── p2 ──
+    p2 = parte 'p2: tres aplicaciones' {
+      technology 'Vagrant, K3s y Traefik'
+      description 'Una sola máquina con K3s. Tres aplicaciones web, elegidas por el nombre que pide el visitante.'
+      icon tech:k3s
+
+      traefik = pieza 'Traefik' {
+        technology 'Controlador de Ingress'
+        description 'Controlador de Ingress que K3s trae de serie. Recibe todas las peticiones.'
+        icon tech:traefik-proxy
+      }
+      ingress = objeto 'Ingress' {
+        technology 'Objeto de Kubernetes'
+        description 'Las reglas: qué nombre va a qué aplicación.'
+        icon tech:kubernetes
+      }
+
+      app1 = pieza 'app1' {
+        description 'Responde cuando se pide app1.com.'
+        icon bootstrap:window
+
+        svc = objeto 'Service' {
+          technology 'Objeto de Kubernetes'
+          description 'Dirección fija delante de los pods.'
+          icon tech:kubernetes
+        }
+        dep = objeto 'Deployment' {
+          technology 'Objeto de Kubernetes'
+          description 'Dice cuántas copias debe haber: 1.'
+          icon tech:kubernetes
+        }
+        pod = objeto 'Pod' {
+          description 'La aplicación en marcha.'
+          icon bootstrap:box-seam
+        }
+      }
+
+      app2 = pieza 'app2' {
+        description 'Responde cuando se pide app2.com. Tiene 3 copias.'
+        icon bootstrap:window-stack
+
+        svc = objeto 'Service' {
+          technology 'Objeto de Kubernetes'
+          description 'Dirección fija delante de los pods.'
+          icon tech:kubernetes
+        }
+        dep = objeto 'Deployment' {
+          technology 'Objeto de Kubernetes'
+          description 'Dice cuántas copias debe haber: 3.'
+          icon tech:kubernetes
+        }
+        pod = objeto 'Pod x3' {
+          description 'Tres copias de la aplicación.'
+          icon bootstrap:boxes
+        }
+      }
+
+      app3 = pieza 'app3' {
+        description 'Responde a cualquier otro nombre. Es la aplicación por defecto.'
+        icon bootstrap:window
+
+        svc = objeto 'Service' {
+          technology 'Objeto de Kubernetes'
+          description 'Dirección fija delante de los pods.'
+          icon tech:kubernetes
+        }
+        dep = objeto 'Deployment' {
+          technology 'Objeto de Kubernetes'
+          description 'Dice cuántas copias debe haber: 1.'
+          icon tech:kubernetes
+        }
+        pod = objeto 'Pod' {
+          description 'La aplicación en marcha.'
+          icon bootstrap:box-seam
+        }
+      }
+    }
+
+    // ── p3 ──
+    p3 = parte 'p3: K3d y Argo CD' {
+      technology 'Docker, K3d y Argo CD'
+      description 'Un clúster hecho con contenedores Docker. Argo CD despliega la aplicación leyendo un repositorio de GitHub.'
+      icon tech:argocd
+
+      script = pieza 'Script de instalación' {
+        technology 'Script de shell'
+        description 'Instala Docker, K3d y lo demás. El subject pide ejecutarlo durante la defensa.'
+        icon tech:bash
+      }
+
+      argocd = pieza 'Argo CD' {
+        technology 'Namespace argocd'
+        description 'Vive en el namespace argocd.'
+        icon tech:argocd
+
+        web = objeto 'argocd-server' {
+          technology 'Pieza de Argo CD'
+          description 'La página web y la API de Argo CD.'
+          icon tech:argocd
+        }
+        repo = objeto 'repo-server' {
+          technology 'Pieza de Argo CD'
+          description 'Lee el repositorio de Git.'
+          icon tech:git-icon
+        }
+        control = objeto 'application-controller' {
+          description 'Compara Git con el clúster y corrige las diferencias.'
+          icon bootstrap:arrow-repeat
+        }
+      }
+
+      app = pieza 'Aplicación' {
+        description 'Vive en el namespace dev. Escucha en el puerto 8888 y tiene dos versiones: v1 y v2.'
+        icon bootstrap:window
+      }
+    }
+
+    // ── bonus ──
+    bonus = parte 'bonus: GitLab propio' {
+      technology 'GitLab y Argo CD'
+      description 'Lo mismo que p3, pero el repositorio está en un GitLab instalado dentro del clúster.'
+      icon tech:gitlab
+
+      gitlab = pieza 'GitLab' {
+        technology 'Namespace gitlab'
+        description 'Vive en el namespace gitlab. Sustituye a GitHub.'
+        icon tech:gitlab
+      }
+      argocd = pieza 'Argo CD' {
+        technology 'Namespace argocd'
+        description 'Vive en el namespace argocd. Lee el repositorio de GitLab.'
+        icon tech:argocd
+      }
+      app = pieza 'Aplicación' {
+        description 'Vive en el namespace dev.'
+        icon bootstrap:window
+      }
+    }
+  }
+
+  // ───────────── Relaciones ─────────────
+
+  // Personas
+  equipo -> iot.mando.make 'lanzamos make azure o make local'
+  jurado -> github 'lee la documentación'
+
+  // Puesto de mando
+  iot.mando.make -> iot.mando.terraform 'solo en azure: crea la instancia'
+  iot.mando.make -> iot.mando.ansible 'comprueba y arregla la máquina'
+  iot.mando.make -> iot.mando.vagrant 'levanta las máquinas'
+  iot.mando.terraform -> azure 'crea red, reglas de acceso e instancia'
+  iot.mando.ansible -> descargas 'instala lo que falta'
+  iot.mando.vagrant -> descargas 'baja el box'
+  iot.mando.vagrant -> iot.p1 'crea dos máquinas'
+  iot.mando.vagrant -> iot.p2 'crea una máquina'
+  iot.mando.make -> iot.p3.script 'ejecuta los scripts'
+  iot.mando.make -> iot.bonus 'ejecuta los scripts'
+
+  // p1
+  equipo -> iot.p1.servidor.kubectl 'comprobamos: entramos con vagrant ssh y usamos kubectl'
+  iot.p1.servidor.kubectl -> iot.p1.servidor.api 'pregunta y ordena'
+  iot.p1.servidor.api -> iot.p1.servidor.datos 'guarda y lee'
+  iot.p1.servidor.planificador -> iot.p1.servidor.api 'asigna pods a máquinas'
+  iot.p1.servidor.controladores -> iot.p1.servidor.api 'vigila y corrige'
+  iot.p1.servidor.kubelet -> iot.p1.servidor.api 'recibe trabajo'
+  iot.p1.servidor.kubelet -> iot.p1.servidor.contenedores 'pide arrancar contenedores'
+  iot.p1.agente.kubelet -> iot.p1.servidor.api 'se une con un token y recibe trabajo'
+  iot.p1.agente.kubelet -> iot.p1.agente.contenedores 'pide arrancar contenedores'
+
+  // p2
+  equipo -> iot.p2.traefik 'comprobamos: pedimos 192.168.56.110 con un nombre (Host)'
+  iot.p2.traefik -> iot.p2.ingress 'lee las reglas'
+  iot.p2.traefik -> iot.p2.app1.svc 'Host: app1.com'
+  iot.p2.traefik -> iot.p2.app2.svc 'Host: app2.com'
+  iot.p2.traefik -> iot.p2.app3.svc 'cualquier otro Host'
+  iot.p2.app1.svc -> iot.p2.app1.pod 'entrega la petición'
+  iot.p2.app2.svc -> iot.p2.app2.pod 'reparte entre las 3 copias'
+  iot.p2.app3.svc -> iot.p2.app3.pod 'entrega la petición'
+  iot.p2.app1.dep -> iot.p2.app1.pod 'mantiene 1 copia'
+  iot.p2.app2.dep -> iot.p2.app2.pod 'mantiene 3 copias'
+  iot.p2.app3.dep -> iot.p2.app3.pod 'mantiene 1 copia'
+
+  // p3
+  equipo -> github 'git push: cambiamos v1 por v2'
+  iot.p3.script -> descargas 'baja Docker, K3d y Argo CD'
+  iot.p3.argocd.repo -> github 'consulta el repositorio'
+  iot.p3.argocd.control -> iot.p3.argocd.repo 'pregunta qué dice Git'
+  iot.p3.argocd.control -> iot.p3.app 'crea y actualiza'
+  iot.p3.app -> dockerhub 'baja la imagen v1 o v2'
+  equipo -> iot.p3.argocd.web 'comprobamos el estado en el navegador'
+  equipo -> iot.p3.app 'comprobamos con curl al puerto 8888'
+
+  // bonus
+  equipo -> iot.bonus.gitlab 'git push: cambiamos v1 por v2'
+  iot.bonus.argocd -> iot.bonus.gitlab 'consulta el repositorio'
+  iot.bonus.argocd -> iot.bonus.app 'crea y actualiza'
+  iot.bonus.app -> dockerhub 'baja la imagen v1 o v2'
+  equipo -> iot.bonus.app 'comprobamos con curl al puerto 8888'
+}

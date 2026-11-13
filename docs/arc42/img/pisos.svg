@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 880" width="1180" height="880" role="img" aria-labelledby="titulo descripcion">
+  <title id="titulo">Por pisos: de Azure al contenedor</title>
+  <desc id="descripcion">Siete placas apiladas. De abajo arriba: Azure, Instancia Ubuntu x86, KVM y libvirt, Máquina de Vagrant &lt;login&gt;S, K3s, Pod, Contenedor. Cada una vive dentro de la anterior.</desc>
+  <defs>
+    <pattern id="puntos" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="1.2" cy="1.2" r="1.2" fill="#1b2733"/>
+    </pattern>
+    <linearGradient id="suelo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16212c" stop-opacity="0.96"/>
+      <stop offset="1" stop-color="#0b1219" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="columna" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9cc3ff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#9cc3ff" stop-opacity="0.05"/>
+    </linearGradient>
+    <filter id="brillo" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <marker id="punta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5d7388"/>
+    </marker>
+  </defs>
+
+  <rect width="1180" height="880" rx="14" fill="#070b10"/>
+  <rect width="1180" height="880" rx="14" fill="url(#puntos)"/>
+
+  <text x="44" y="56" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="21" font-weight="700" fill="#f4f7fa">Por pisos: de Azure al contenedor</text>
+  <text x="44" y="80" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13" fill="#8fa3b8">Una aplicación de p2 en la versión azure. Cada piso vive dentro del de abajo.</text>
+
+  <line x1="58" y1="660" x2="58" y2="204" stroke="#5d7388" stroke-width="1.2" marker-end="url(#punta)"/>
+  <text transform="translate(46 432) rotate(-90)" text-anchor="middle" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" fill="#5d7388" letter-spacing="1">más adentro</text>
+
+  
+  <g>
+    <polygon points="94.2,660 380,825 380,835 94.2,670" fill="#060a0f" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,825 665.8,660 665.8,670 380,835" fill="#0a1118" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,495 665.8,660 380,825 94.2,660" fill="none" stroke="#4ade80" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,495 665.8,660 380,825 94.2,660" fill="url(#suelo)" stroke="#4ade80" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(128.2 670.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#4ade80" fill-opacity="0.9" letter-spacing="1.5">PISO 1</text>
+  </g>
+<line x1="380" y1="739" x2="380" y2="805" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="128.9" y1="594" x2="128.9" y2="660" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="128.9,584 380,729 380,739 128.9,594" fill="#060a0f" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,729 631.1,584 631.1,594 380,739" fill="#0a1118" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,439 631.1,584 380,729 128.9,584" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,439 631.1,584 380,729 128.9,584" fill="url(#suelo)" stroke="#f0a94a" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(162.9 594.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#f0a94a" fill-opacity="0.9" letter-spacing="1.5">PISO 2</text>
+  </g>
+<line x1="380" y1="643" x2="380" y2="709" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="163.5" y1="518" x2="163.5" y2="584" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="163.5,508 380,633 380,643 163.5,518" fill="#060a0f" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,633 596.5,508 596.5,518 380,643" fill="#0a1118" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,383 596.5,508 380,633 163.5,508" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,383 596.5,508 380,633 163.5,508" fill="url(#suelo)" stroke="#f0a94a" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(197.5 518.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#f0a94a" fill-opacity="0.9" letter-spacing="1.5">PISO 3</text>
+  </g>
+<line x1="380" y1="547" x2="380" y2="613" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="198.1" y1="442" x2="198.1" y2="508" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="198.1,432 380,537 380,547 198.1,442" fill="#060a0f" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,537 561.9,432 561.9,442 380,547" fill="#0a1118" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,327 561.9,432 380,537 198.1,432" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,327 561.9,432 380,537 198.1,432" fill="url(#suelo)" stroke="#f0a94a" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(232.1 442.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#f0a94a" fill-opacity="0.9" letter-spacing="1.5">PISO 4</text>
+  </g>
+<line x1="380" y1="451" x2="380" y2="517" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="232.8" y1="366" x2="232.8" y2="432" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="232.8,356 380,441 380,451 232.8,366" fill="#060a0f" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,441 527.2,356 527.2,366 380,451" fill="#0a1118" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,271 527.2,356 380,441 232.8,356" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,271 527.2,356 380,441 232.8,356" fill="url(#suelo)" stroke="#f0a94a" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(266.8 366.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#f0a94a" fill-opacity="0.9" letter-spacing="1.5">PISO 5</text>
+  </g>
+<line x1="380" y1="355" x2="380" y2="421" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="267.4" y1="290" x2="267.4" y2="356" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="267.4,280 380,345 380,355 267.4,290" fill="#060a0f" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,345 492.6,280 492.6,290 380,355" fill="#0a1118" stroke="#f0a94a" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,215 492.6,280 380,345 267.4,280" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,215 492.6,280 380,345 267.4,280" fill="url(#suelo)" stroke="#f0a94a" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(301.4 290.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#f0a94a" fill-opacity="0.9" letter-spacing="1.5">PISO 6</text>
+  </g>
+<line x1="380" y1="259" x2="380" y2="325" stroke="url(#columna)" stroke-width="2"/>
+  <line x1="302.1" y1="214" x2="302.1" y2="280" stroke="url(#columna)" stroke-width="2"/>
+  <g>
+    <polygon points="302.1,204 380,249 380,259 302.1,214" fill="#060a0f" stroke="#67e8f9" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,249 457.9,204 457.9,214 380,259" fill="#0a1118" stroke="#67e8f9" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="380,159 457.9,204 380,249 302.1,204" fill="none" stroke="#67e8f9" stroke-width="5" stroke-opacity="0.22" filter="url(#brillo)"/>
+    <polygon points="380,159 457.9,204 380,249 302.1,204" fill="url(#suelo)" stroke="#67e8f9" stroke-width="1.4" stroke-linejoin="round"/>
+    <text transform="translate(336.1 214.6) rotate(30) skewX(-30)" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" font-weight="700" fill="#67e8f9" fill-opacity="0.9" letter-spacing="1.5">PISO 7</text>
+  </g>
+  
+  <g>
+    <line x1="645.8" y1="660" x2="722" y2="660" stroke="#4ade80" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="660" r="2.5" fill="#4ade80"/>
+    <rect x="597.8" y="638" width="44" height="44" rx="11" fill="none" stroke="#4ade80" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="597.8" y="638" width="44" height="44" rx="11" fill="#0c141c" stroke="#4ade80" stroke-width="1.6"/>
+    <path transform="translate(607.8 648)" d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.5 8.6 5.2 5.2 0 0 1 17.8 19z" fill="none" stroke="#e8eef5" stroke-width="1.7" stroke-linejoin="round"/>
+  </g>
+
+  <g>
+    <line x1="611.1" y1="584" x2="722" y2="584" stroke="#f0a94a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="584" r="2.5" fill="#f0a94a"/>
+    <rect x="563.1" y="562" width="44" height="44" rx="11" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="563.1" y="562" width="44" height="44" rx="11" fill="#0c141c" stroke="#f0a94a" stroke-width="1.6"/>
+    <path transform="translate(573.1 572)" d="M17.61.455a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zM12.92.8C8.923.777 5.137 2.941 3.148 6.451a4.5 4.5 0 0 1 .26-.007 4.92 4.92 0 0 1 2.585.737A8.316 8.316 0 0 1 12.688 3.6 4.944 4.944 0 0 1 13.723.834 11.008 11.008 0 0 0 12.92.8zm9.226 4.994a4.915 4.915 0 0 1-1.918 2.246 8.36 8.36 0 0 1-.273 8.303 4.89 4.89 0 0 1 1.632 2.54 11.156 11.156 0 0 0 .559-13.089zM3.41 7.932A3.41 3.41 0 0 0 0 11.342a3.41 3.41 0 0 0 3.41 3.409 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41zm2.027 7.866a4.908 4.908 0 0 1-2.915.358 11.1 11.1 0 0 0 7.991 6.698 11.234 11.234 0 0 0 2.422.249 4.879 4.879 0 0 1-.999-2.85 8.484 8.484 0 0 1-.836-.136 8.304 8.304 0 0 1-5.663-4.32zm11.405.928a3.41 3.41 0 0 0-3.41 3.41 3.41 3.41 0 0 0 3.41 3.41 3.41 3.41 0 0 0 3.41-3.41 3.41 3.41 0 0 0-3.41-3.41z" fill="#e8eef5"/>
+  </g>
+
+  <g>
+    <line x1="576.5" y1="508" x2="722" y2="508" stroke="#f0a94a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="508" r="2.5" fill="#f0a94a"/>
+    <rect x="528.5" y="486" width="44" height="44" rx="11" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="528.5" y="486" width="44" height="44" rx="11" fill="#0c141c" stroke="#f0a94a" stroke-width="1.6"/>
+    <g transform="translate(538.5 496)" fill="none" stroke="#e8eef5" stroke-width="1.6" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4" rx="0.6"/><path d="M9 3v3M9 18v3M3 9h3M18 9h3M12 3v3M12 18v3M3 12h3M18 12h3M15 3v3M15 18v3M3 15h3M18 15h3"/></g>
+  </g>
+
+  <g>
+    <line x1="541.9" y1="432" x2="722" y2="432" stroke="#f0a94a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="432" r="2.5" fill="#f0a94a"/>
+    <rect x="493.9" y="410" width="44" height="44" rx="11" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="493.9" y="410" width="44" height="44" rx="11" fill="#0c141c" stroke="#f0a94a" stroke-width="1.6"/>
+    <path transform="translate(503.9 420)" d="M3.556 0L.392 1.846V4.11l7.124 17.3L11.998 24l4.523-2.611 7.083-17.345V1.848l.004-.002L20.44 0l-5.274 3.087v2.111l-3.168 7.384-3.164-7.384V3.109l-.017-.008.017-.01z" fill="#e8eef5"/>
+  </g>
+
+  <g>
+    <line x1="507.2" y1="356" x2="722" y2="356" stroke="#f0a94a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="356" r="2.5" fill="#f0a94a"/>
+    <rect x="459.2" y="334" width="44" height="44" rx="11" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="459.2" y="334" width="44" height="44" rx="11" fill="#0c141c" stroke="#f0a94a" stroke-width="1.6"/>
+    <path transform="translate(469.2 344)" d="M21.46 2.172H2.54A2.548 2.548 0 0 0 0 4.712v14.575a2.548 2.548 0 0 0 2.54 2.54h18.92a2.548 2.548 0 0 0 2.54-2.54V4.713a2.548 2.548 0 0 0-2.54-2.54ZM10.14 16.465 5.524 19.15a1.235 1.235 0 1 1-1.242-2.137L8.9 14.33a1.235 1.235 0 1 1 1.241 2.136zm1.817-4.088h-.006a1.235 1.235 0 0 1-1.23-1.24l.023-5.32a1.236 1.236 0 0 1 1.236-1.23h.005a1.235 1.235 0 0 1 1.23 1.241l-.023 5.32a1.236 1.236 0 0 1-1.235 1.23zm8.17 6.32a1.235 1.235 0 0 1-1.688.453l-4.624-2.67a1.235 1.235 0 1 1 1.235-2.14l4.624 2.67a1.235 1.235 0 0 1 .452 1.688z" fill="#e8eef5"/>
+  </g>
+
+  <g>
+    <line x1="472.6" y1="280" x2="722" y2="280" stroke="#f0a94a" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="280" r="2.5" fill="#f0a94a"/>
+    <rect x="424.6" y="258" width="44" height="44" rx="11" fill="none" stroke="#f0a94a" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="424.6" y="258" width="44" height="44" rx="11" fill="#0c141c" stroke="#f0a94a" stroke-width="1.6"/>
+    <path transform="translate(434.6 268)" d="M10.204 14.35l.007.01-.999 2.413a5.171 5.171 0 0 1-2.075-2.597l2.578-.437.004.005a.44.44 0 0 1 .484.606zm-.833-2.129a.44.44 0 0 0 .173-.756l.002-.011L7.585 9.7a5.143 5.143 0 0 0-.73 3.255l2.514-.725.002-.009zm1.145-1.98a.44.44 0 0 0 .699-.337l.01-.005.15-2.62a5.144 5.144 0 0 0-3.01 1.442l2.147 1.523.004-.002zm.76 2.75l.723.349.722-.347.18-.78-.5-.623h-.804l-.5.623.179.779zm1.5-3.095a.44.44 0 0 0 .7.336l.008.003 2.134-1.513a5.188 5.188 0 0 0-2.992-1.442l.148 2.615.002.001zm10.876 5.97l-5.773 7.181a1.6 1.6 0 0 1-1.248.594l-9.261.003a1.6 1.6 0 0 1-1.247-.596l-5.776-7.18a1.583 1.583 0 0 1-.307-1.34L2.1 5.573c.108-.47.425-.864.863-1.073L11.305.513a1.606 1.606 0 0 1 1.385 0l8.345 3.985c.438.209.755.604.863 1.073l2.062 8.955c.108.47-.005.963-.308 1.34zm-3.289-2.057c-.042-.01-.103-.026-.145-.034-.174-.033-.315-.025-.479-.038-.35-.037-.638-.067-.895-.148-.105-.04-.18-.165-.216-.216l-.201-.059a6.45 6.45 0 0 0-.105-2.332 6.465 6.465 0 0 0-.936-2.163c.052-.047.15-.133.177-.159.008-.09.001-.183.094-.282.197-.185.444-.338.743-.522.142-.084.273-.137.415-.242.032-.024.076-.062.11-.089.24-.191.295-.52.123-.736-.172-.216-.506-.236-.745-.045-.034.027-.08.062-.111.088-.134.116-.217.23-.33.35-.246.25-.45.458-.673.609-.097.056-.239.037-.303.033l-.19.135a6.545 6.545 0 0 0-4.146-2.003l-.012-.223c-.065-.062-.143-.115-.163-.25-.022-.268.015-.557.057-.905.023-.163.061-.298.068-.475.001-.04-.001-.099-.001-.142 0-.306-.224-.555-.5-.555-.275 0-.499.249-.499.555l.001.014c0 .041-.002.092 0 .128.006.177.044.312.067.475.042.348.078.637.056.906a.545.545 0 0 1-.162.258l-.012.211a6.424 6.424 0 0 0-4.166 2.003 8.373 8.373 0 0 1-.18-.128c-.09.012-.18.04-.297-.029-.223-.15-.427-.358-.673-.608-.113-.12-.195-.234-.329-.349-.03-.026-.077-.062-.111-.088a.594.594 0 0 0-.348-.132.481.481 0 0 0-.398.176c-.172.216-.117.546.123.737l.007.005.104.083c.142.105.272.159.414.242.299.185.546.338.743.522.076.082.09.226.1.288l.16.143a6.462 6.462 0 0 0-1.02 4.506l-.208.06c-.055.072-.133.184-.215.217-.257.081-.546.11-.895.147-.164.014-.305.006-.48.039-.037.007-.09.02-.133.03l-.004.002-.007.002c-.295.071-.484.342-.423.608.061.267.349.429.645.365l.007-.001.01-.003.129-.029c.17-.046.294-.113.448-.172.33-.118.604-.217.87-.256.112-.009.23.069.288.101l.217-.037a6.5 6.5 0 0 0 2.88 3.596l-.09.218c.033.084.069.199.044.282-.097.252-.263.517-.452.813-.091.136-.185.242-.268.399-.02.037-.045.095-.064.134-.128.275-.034.591.213.71.248.12.556-.007.69-.282v-.002c.02-.039.046-.09.062-.127.07-.162.094-.301.144-.458.132-.332.205-.68.387-.897.05-.06.13-.082.215-.105l.113-.205a6.453 6.453 0 0 0 4.609.012l.106.192c.086.028.18.042.256.155.136.232.229.507.342.84.05.156.074.295.145.457.016.037.043.09.062.129.133.276.442.402.69.282.247-.118.341-.435.213-.71-.02-.039-.045-.096-.065-.134-.083-.156-.177-.261-.268-.398-.19-.296-.346-.541-.443-.793-.04-.13.007-.21.038-.294-.018-.022-.059-.144-.083-.202a6.499 6.499 0 0 0 2.88-3.622c.064.01.176.03.213.038.075-.05.144-.114.28-.104.266.039.54.138.87.256.154.06.277.128.448.173.036.01.088.019.13.028l.009.003.007.001c.297.064.584-.098.645-.365.06-.266-.128-.537-.423-.608zM16.4 9.701l-1.95 1.746v.005a.44.44 0 0 0 .173.757l.003.01 2.526.728a5.199 5.199 0 0 0-.108-1.674A5.208 5.208 0 0 0 16.4 9.7zm-4.013 5.325a.437.437 0 0 0-.404-.232.44.44 0 0 0-.372.233h-.002l-1.268 2.292a5.164 5.164 0 0 0 3.326.003l-1.27-2.296h-.01zm1.888-1.293a.44.44 0 0 0-.27.036.44.44 0 0 0-.214.572l-.003.004 1.01 2.438a5.15 5.15 0 0 0 2.081-2.615l-2.6-.44-.004.005z" fill="#e8eef5"/>
+  </g>
+
+  <g>
+    <line x1="453.9" y1="204" x2="722" y2="204" stroke="#67e8f9" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 5"/>
+    <circle cx="722" cy="204" r="2.5" fill="#67e8f9"/>
+    <rect x="405.9" y="182" width="44" height="44" rx="11" fill="none" stroke="#67e8f9" stroke-width="5" stroke-opacity="0.25" filter="url(#brillo)"/>
+    <rect x="405.9" y="182" width="44" height="44" rx="11" fill="#0c141c" stroke="#67e8f9" stroke-width="1.6"/>
+    <path transform="translate(415.9 192)" d="M3.629 0v24H20.37V0zM17.59 21.208H6.421V10.604h7.812V6.692h3.346v14.516zm-7.823-7.812h4.466v5.02H9.767z" fill="#e8eef5"/>
+  </g>
+  <text x="736" y="657" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#4ade80" font-size="12" letter-spacing="1.5">PISO 1</tspan><tspan dx="10">Azure</tspan></text>
+  <text x="736" y="676" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">La nube de Microsoft</text>
+  <rect x="736" y="684" width="217.1" height="20" rx="5" fill="#0b1a20" stroke="#67e8f9" stroke-opacity="0.7" stroke-width="1"/>
+  <text x="746" y="698" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" fill="#67e8f9">En local: nuestro ordenador</text>
+  <text x="736" y="581" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#f0a94a" font-size="12" letter-spacing="1.5">PISO 2</tspan><tspan dx="10">Instancia Ubuntu x86</tspan></text>
+  <text x="736" y="600" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">La crea Terraform</text>
+  <rect x="736" y="608" width="282.8" height="20" rx="5" fill="#0b1a20" stroke="#67e8f9" stroke-opacity="0.7" stroke-width="1"/>
+  <text x="746" y="622" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12" fill="#67e8f9">En local: una máquina virtual Ubuntu</text>
+  <text x="736" y="505" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#f0a94a" font-size="12" letter-spacing="1.5">PISO 3</tspan><tspan dx="10">KVM y libvirt</tspan></text>
+  <text x="736" y="524" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">Los instala Ansible. Permiten crear máquinas dentro</text>
+  <text x="736" y="429" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#f0a94a" font-size="12" letter-spacing="1.5">PISO 4</tspan><tspan dx="10">Máquina de Vagrant &lt;login&gt;S</tspan></text>
+  <text x="736" y="448" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">La crea Vagrant · 192.168.56.110</text>
+  <text x="736" y="353" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#f0a94a" font-size="12" letter-spacing="1.5">PISO 5</tspan><tspan dx="10">K3s</tspan></text>
+  <text x="736" y="372" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">Lo instala el script de p2/scripts</text>
+  <text x="736" y="277" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#f0a94a" font-size="12" letter-spacing="1.5">PISO 6</tspan><tspan dx="10">Pod</tspan></text>
+  <text x="736" y="296" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">Lo crea Kubernetes desde p2/confs</text>
+  <text x="736" y="201" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="16" font-weight="700" fill="#f4f7fa"><tspan fill="#67e8f9" font-size="12" letter-spacing="1.5">PISO 7</tspan><tspan dx="10">Contenedor</tspan></text>
+  <text x="736" y="220" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" fill="#8fa3b8">La aplicación que responde. Lo arranca containerd</text>
+</svg>

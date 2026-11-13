@@ -1,0 +1,170 @@
+// Cada vista genera una imagen en docs/arc42/img/ con el mismo nombre.
+
+views {
+
+  // ───────────── Nivel 1: contexto ─────────────
+  view contexto {
+    title 'Nivel 1 · Contexto'
+    description 'Quién usa el proyecto y de qué servicios de fuera depende.'
+    include equipo, jurado, iot, azure, github, dockerhub, descargas
+    include equipo -> iot with {
+      title 'desplegamos y comprobamos que funciona'
+    }
+    include iot -> descargas with {
+      title 'baja K3s, K3d, Argo CD, GitLab y el box'
+    }
+    autoLayout TopBottom
+  }
+
+  // ───────────── Nivel 2: contenedores ─────────────
+  view contenedores of iot {
+    title 'Nivel 2 · Las partes del proyecto'
+    description 'El puesto de mando y las cuatro carpetas que se evalúan.'
+    include *
+    include iot.mando -> descargas with {
+      title 'baja instaladores y el box'
+    }
+    include equipo -> iot.p3 with {
+      title 'comprobamos Argo CD y la aplicación'
+    }
+    include equipo -> iot.bonus with {
+      title 'hacemos push a GitLab y comprobamos'
+    }
+    autoLayout TopBottom
+  }
+
+  // ───────────── Nivel 3: componentes ─────────────
+  view mando of iot.mando {
+    title 'Nivel 3 · Puesto de mando'
+    description 'Cómo una orden de make llega a cada parte.'
+    include *
+    autoLayout TopBottom
+  }
+
+  view p1 of iot.p1 {
+    title 'Nivel 3 · p1'
+    description 'Dos máquinas y cómo se relacionan.'
+    include *
+    autoLayout LeftRight
+  }
+
+  view p2 of iot.p2 {
+    title 'Nivel 3 · p2'
+    description 'Una petición entra por Traefik y acaba en una de las tres aplicaciones.'
+    include *
+    exclude iot.p2.ingress
+    autoLayout TopBottom
+  }
+
+  view p3 of iot.p3 {
+    title 'Nivel 3 · p3'
+    description 'Argo CD mantiene la aplicación igual que lo que dice GitHub.'
+    include *
+    include iot.p3.argocd -> github with {
+      title 'consulta el repositorio'
+    }
+    autoLayout TopBottom
+  }
+
+  view bonus of iot.bonus {
+    title 'Nivel 3 · bonus'
+    description 'GitLab ocupa el lugar de GitHub, dentro del clúster.'
+    include *
+    autoLayout TopBottom
+  }
+
+  // ───────────── Nivel 4: código ─────────────
+  view k3s_por_dentro of iot.p1 {
+    title 'Nivel 4 · K3s por dentro (p1)'
+    description 'Qué lleva dentro el server y qué lleva el agent.'
+    include iot.p1.servidor.*, iot.p1.agente.*, equipo
+    autoLayout TopBottom
+  }
+
+  view p2_objetos of iot.p2 {
+    title 'Nivel 4 · Objetos de Kubernetes en p2'
+    description 'Los objetos que hay que escribir y cómo se encadenan.'
+    include equipo, iot.p2.traefik, iot.p2.ingress, iot.p2.app1.*, iot.p2.app2.*, iot.p2.app3.*
+    autoLayout TopBottom
+  }
+
+  view argocd_por_dentro of iot.p3 {
+    title 'Nivel 4 · Argo CD por dentro (p3)'
+    description 'Las piezas de Argo CD que intervienen en un despliegue.'
+    include iot.p3.argocd.*, iot.p3.app, github, dockerhub, equipo
+    autoLayout TopBottom
+  }
+
+  // ───────────── Recorridos ─────────────
+  dynamic view flujo_make {
+    title 'Recorrido · De make al proyecto desplegado'
+    equipo -> iot.mando.make 'make azure o make local'
+    iot.mando.make -> iot.mando.terraform 'solo en azure: crea la instancia'
+    iot.mando.terraform -> azure 'pide la máquina'
+    iot.mando.make -> iot.mando.ansible 'comprueba requisitos y arregla'
+    iot.mando.make -> iot.mando.vagrant 'levanta p1 y p2'
+    iot.mando.vagrant -> iot.p1 'crea <login>S y <login>SW'
+    iot.mando.vagrant -> iot.p2 'crea <login>S'
+    iot.mando.make -> iot.p3 'ejecuta los scripts de p3'
+    autoLayout LeftRight
+  }
+
+  dynamic view flujo_peticion {
+    title 'Recorrido · Una petición en p2'
+    equipo -> iot.p2.traefik 'pedimos 192.168.56.110 con Host: app2.com'
+    iot.p2.traefik -> iot.p2.ingress 'busca la regla de ese nombre'
+    iot.p2.traefik -> iot.p2.app2.svc 'envía la petición al Service de app2'
+    iot.p2.app2.svc -> iot.p2.app2.pod 'elige una de las 3 copias'
+    autoLayout LeftRight
+  }
+
+  dynamic view flujo_gitops {
+    title 'Recorrido · Cambiar de v1 a v2 en p3'
+    equipo -> github 'cambiamos v1 por v2 y hacemos push'
+    iot.p3.argocd.repo -> github 've el commit nuevo'
+    iot.p3.argocd.control -> iot.p3.argocd.repo 'compara Git con el clúster'
+    iot.p3.argocd.control -> iot.p3.app 'aplica la diferencia'
+    iot.p3.app -> dockerhub 'baja la imagen v2'
+    equipo -> iot.p3.app 'comprobamos con curl: ahora responde v2'
+    autoLayout LeftRight
+  }
+
+  // ───────────── Despliegue ─────────────
+  deployment view despliegue_azure {
+    title 'Despliegue · Versión azure'
+    include
+      v_azure,
+      v_azure.portatil,
+      v_azure.portatil.*,
+      v_azure.nube,
+      v_azure.nube.instancia,
+      v_azure.nube.instancia.kvm,
+      v_azure.nube.instancia.kvm.*,
+      v_azure.nube.instancia.kvm.p1s.*,
+      v_azure.nube.instancia.kvm.p1sw.*,
+      v_azure.nube.instancia.kvm.p2s.*,
+      v_azure.nube.instancia.docker,
+      v_azure.nube.instancia.docker.k3d,
+      v_azure.nube.instancia.docker.k3d.*
+    autoLayout TopBottom
+  }
+
+  deployment view despliegue_local {
+    title 'Despliegue · Versión local'
+    include
+      v_local,
+      v_local.pc,
+      v_local.pc.mv,
+      v_local.pc.mv.mando,
+      v_local.pc.mv.kvm,
+      v_local.pc.mv.kvm.*,
+      v_local.pc.mv.kvm.p1s.*,
+      v_local.pc.mv.kvm.p1sw.*,
+      v_local.pc.mv.kvm.p2s.*,
+      v_local.pc.mv.docker,
+      v_local.pc.mv.docker.k3d,
+      v_local.pc.mv.docker.k3d.*
+    autoLayout TopBottom
+  }
+
+}

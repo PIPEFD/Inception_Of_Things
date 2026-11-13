@@ -1,0 +1,54 @@
+// Tipos de caja que usan los diagramas.
+// Cada tipo corresponde a un nivel de C4:
+//   sistema  -> nivel 1 (contexto)
+//   parte    -> nivel 2 (contenedores)
+//   pieza    -> nivel 3 (componentes)
+//   objeto   -> nivel 4 (código: objetos de Kubernetes)
+
+specification {
+
+  element persona {
+    style {
+      shape person
+      color green
+    }
+  }
+
+  element externo {
+    style {
+      color muted
+    }
+  }
+
+  element sistema {
+    style {
+      color primary
+    }
+  }
+
+  element parte {
+    style {
+      color primary
+    }
+  }
+
+  element pieza {
+    style {
+      color sky
+    }
+  }
+
+  element objeto {
+    style {
+      color amber
+    }
+  }
+
+  // Cajas de los diagramas de despliegue: dónde se ejecuta cada cosa.
+  deploymentNode lugar
+  deploymentNode ordenador
+  deploymentNode maquina
+  deploymentNode capa
+  deploymentNode vm
+  deploymentNode nodo
+}

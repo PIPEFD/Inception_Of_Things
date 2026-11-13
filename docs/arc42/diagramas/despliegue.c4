@@ -1,0 +1,109 @@
+// Dónde se ejecuta cada cosa en cada versión.
+// Lo que hay DENTRO de la máquina Ubuntu es igual en azure y en local:
+// solo cambia quién crea esa máquina y dónde está.
+
+deployment {
+
+  // ───────────── Versión azure ─────────────
+  lugar v_azure 'Versión azure' {
+
+    ordenador portatil 'Nuestro ordenador' {
+      description 'Solo da órdenes. Cualquier sistema operativo.'
+      icon bootstrap:laptop
+      mando = instanceOf iot.mando
+    }
+
+    lugar nube 'Azure' {
+      icon tech:azure
+
+      maquina instancia 'Instancia Ubuntu x86' {
+        description 'La máquina virtual que exige el subject. La crea Terraform.'
+        icon azure:virtual-machine
+
+        capa kvm 'KVM y libvirt' {
+          description 'Permiten crear máquinas virtuales dentro de la instancia.'
+          icon bootstrap:cpu
+
+          vm p1s '<login>S · 192.168.56.110' {
+            icon tech:vagrant
+            servidor = instanceOf iot.p1.servidor
+          }
+          vm p1sw '<login>SW · 192.168.56.111' {
+            icon tech:vagrant
+            agente = instanceOf iot.p1.agente
+          }
+          vm p2s '<login>S · 192.168.56.110 (p2)' {
+            description 'Usa la misma IP que el server de p1: no pueden estar encendidas a la vez.'
+            icon tech:vagrant
+            traefik = instanceOf iot.p2.traefik
+            app1 = instanceOf iot.p2.app1
+            app2 = instanceOf iot.p2.app2
+            app3 = instanceOf iot.p2.app3
+          }
+        }
+
+        capa docker 'Docker' {
+          description 'K3d crea aquí el clúster de p3: cada nodo es un contenedor.'
+          icon tech:docker-icon
+
+          nodo k3d 'Nodo de K3d' {
+            description 'Un contenedor que hace de máquina del clúster.'
+            icon tech:k3s
+            argocd = instanceOf iot.p3.argocd
+            app = instanceOf iot.p3.app
+          }
+        }
+      }
+    }
+  }
+
+  // ───────────── Versión local ─────────────
+  lugar v_local 'Versión local' {
+
+    ordenador pc 'Ordenador x86' {
+      description 'El del campus (Ubuntu, sin permisos de administrador) o uno propio.'
+      icon bootstrap:pc-display
+
+      maquina mv 'Máquina virtual Ubuntu x86' {
+        description 'La máquina virtual que exige el subject. Dentro sí hay permisos de administrador.'
+        icon tech:ubuntu
+
+        mando = instanceOf iot.mando
+
+        capa kvm 'KVM y libvirt' {
+          description 'Permiten crear máquinas virtuales dentro de la máquina virtual.'
+          icon bootstrap:cpu
+
+          vm p1s '<login>S · 192.168.56.110' {
+            icon tech:vagrant
+            servidor = instanceOf iot.p1.servidor
+          }
+          vm p1sw '<login>SW · 192.168.56.111' {
+            icon tech:vagrant
+            agente = instanceOf iot.p1.agente
+          }
+          vm p2s '<login>S · 192.168.56.110 (p2)' {
+            description 'Usa la misma IP que el server de p1: no pueden estar encendidas a la vez.'
+            icon tech:vagrant
+            traefik = instanceOf iot.p2.traefik
+            app1 = instanceOf iot.p2.app1
+            app2 = instanceOf iot.p2.app2
+            app3 = instanceOf iot.p2.app3
+          }
+        }
+
+        capa docker 'Docker' {
+          description 'K3d crea aquí el clúster de p3: cada nodo es un contenedor.'
+          icon tech:docker-icon
+
+          nodo k3d 'Nodo de K3d' {
+            description 'Un contenedor que hace de máquina del clúster.'
+            icon tech:k3s
+            argocd = instanceOf iot.p3.argocd
+            app = instanceOf iot.p3.app
+          }
+        }
+      }
+    }
+  }
+}
