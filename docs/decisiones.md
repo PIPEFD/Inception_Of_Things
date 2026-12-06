@@ -55,6 +55,55 @@ Azure se crea sin error, pero `kvm-ok` falla después al comprobar soporte de
 virtualización anidada. Verificar el tamaño de la VM es el primer paso de
 troubleshooting si `kvm-ok` falla.
 
+## ADR-017: Versión local con Lima y Debian 13 arm64, sin Terraform
+
+> Numeración compartida con `docs/arc42/09-decisiones.md` (ADR-004 a
+> ADR-016, en la rama `docs/arc42`).
+
+**Contexto.** El ADR-001 llevó el host a Azure porque en un Mac con Apple
+Silicon no había forma de tener virtualización anidada. Eso cambió: desde
+macOS 15, los chips M3 y posteriores la ofrecen a través de
+Virtualization.framework. Además la suscripción de Azure dejó de responder
+(403, ver diario 2026-12-06), y queremos una base que no dependa de una
+cuenta en la nube.
+
+**Opciones consideradas.**
+- VirtualBox en el Mac: funciona en Apple Silicon desde la 7.1, pero no
+  ofrece virtualización anidada en ARM. Sin `/dev/kvm` dentro, Vagrant no
+  puede crear las VMs de p1.
+- UTM / VMware Fusion / Parallels: posibles, pero no se controlan bien por
+  línea de comandos ni se describen en un fichero versionable.
+- Lima con `vmType: vz` y `nestedVirtualization: true`: CLI, la VM se
+  describe en un YAML del repo, usa el hipervisor de Apple y expone
+  `/dev/kvm` dentro.
+- Ubuntu como sistema de la VM: descartado, no hay Vagrant para Linux arm64
+  ni en HashiCorp ni en Ubuntu. Debian 13 empaqueta `vagrant` y
+  `vagrant-libvirt` (diario 2026-12-02).
+- Crear la VM de Lima con Terraform: no hay un provider mantenido, y Lima
+  ya es declarativo y guarda su propio estado.
+
+**Decisión.** `make ENV=local` crea el host con Lima
+(`infra/local/lima.yaml`, Debian 13 arm64) y lo configura con el mismo
+`site.yml` que el resto de versiones. Terraform solo se usa donde hay una
+API remota y un estado que compartir (Azure, Proxmox).
+
+**Contrato de la capa 1.** Cualquier versión, la cree quien la cree, debe
+entregar *una VM Linux con `/dev/kvm`, accesible por SSH con usuario y clave
+conocidos*. Eso es lo que permite que la capa 2 (Ansible) y la capa 3
+(Vagrant, K3s) sean idénticas en todas.
+
+**Consecuencias.**
+- Solo sirve en Macs M3 o posteriores con macOS 15+. En x86 la cimentación
+  será VirtualBox (Ubuntu) o Proxmox.
+- El host local es arm64 y la defensa es en x86. Lo que dependa de la
+  arquitectura (box de Vagrant, arranque UEFI, imagen `wil42/playground`
+  que solo existe en amd64) hay que validarlo también en x86 antes de dar
+  un hito por cerrado.
+- Los roles ya no pueden tener nada de arquitectura o distribución escrito a
+  mano: sale de los facts (`deb_arch`, `distribution_release`).
+- El vault pasa a `group_vars/azure/`: la versión local no pide ningún
+  secreto.
+
 ## Notas de seguridad transversales
 
 Al revisar cualquier cambio en este repo, el orden de prioridad es:
