@@ -1,49 +1,87 @@
 ---
-# Instala Vagrant (repo oficial de HashiCorp) y el plugin vagrant-libvirt.
-# Requiere que el rol kvm ya haya corrido: el plugin se compila al
-# instalarse y necesita libvirt-dev, ruby-dev y build-essential (ADR-002 en
-# docs/decisiones.md — por eso el orden kvm -> vagrant en site.yml).
-- name: Create directory for HashiCorp GPG key
-  ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    mode: '0755'
-
-- name: Download official HashiCorp GPG key
-  ansible.builtin.get_url:
-    url: https://apt.releases.hashicorp.com/gpg
-    dest: /etc/apt/keyrings/hashicorp.asc
-    mode: '0644'
-
-- name: Add official HashiCorp repository
-  ansible.builtin.deb822_repository:
-    name: hashicorp
-    types: deb
-    architectures: amd64
-    signed_by: /etc/apt/keyrings/hashicorp.asc
-    uris: https://apt.releases.hashicorp.com
-    suites: jammy
-    components: main
-    state: present
-  register: hashicorp_repo_status
-
-- name: Update apt cache only if repo was just added
-  ansible.builtin.apt:
-    update_cache: yes
-  when: hashicorp_repo_status.changed
-
-- name: Install vagrant
-  ansible.builtin.apt:
-    name: vagrant
-    state: present
-
-# El plugin no es un paquete apt: se instala con el propio Vagrant, que lo
-# compila localmente. Por eso este paso puede tardar 1-2 minutos.
+# Instala Vagrant y el plugin vagrant-libvirt. Dos caminos según arquitectura
+# (vagrant_from_hashicorp se calcula en site.yml):
 #
+#   amd64  Repo oficial de HashiCorp + plugin compilado con 'vagrant plugin
+#          install'. Necesita que el rol kvm haya puesto libvirt-dev, ruby-dev
+#          y build-essential (ADR-002: por eso kvm va antes que vagrant).
+#   arm64  HashiCorp no publica Vagrant para Linux arm64. Debian 13 empaqueta
+#          vagrant y vagrant-libvirt, así que se instalan con apt y no se
+#          compila nada.
+
+# ── Camino amd64: HashiCorp ──────────────────────────────────────
+- name: Vagrant from HashiCorp (amd64)
+  when: vagrant_from_hashicorp | bool
+  block:
+    - name: Create directory for HashiCorp GPG key
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download official HashiCorp GPG key
+      ansible.builtin.get_url:
+        url: https://apt.releases.hashicorp.com/gpg
+        dest: /etc/apt/keyrings/hashicorp.asc
+        mode: '0644'
+
+    # Arquitectura y versión de la distro desde los facts: antes estaban
+    # escritas a mano (amd64 / jammy) y fallaban en cualquier otro Ubuntu.
+    - name: Add official HashiCorp repository
+      ansible.builtin.deb822_repository:
+        name: hashicorp
+        types: deb
+        architectures: "{{ deb_arch }}"
+        signed_by: /etc/apt/keyrings/hashicorp.asc
+        uris: https://apt.releases.hashicorp.com
+        suites: "{{ ansible_facts.distribution_release }}"
+        components: main
+        state: present
+      register: hashicorp_repo_status
+
+    - name: Update apt cache only if repo was just added
+      ansible.builtin.apt:
+        update_cache: yes
+      when: hashicorp_repo_status.changed
+
+    - name: Install vagrant
+      ansible.builtin.apt:
+        name: vagrant
+        state: present
+
+# ── Camino arm64: paquetes de Debian ─────────────────────────────
+- name: Vagrant from the distribution (arm64)
+  when: not (vagrant_from_hashicorp | bool)
+  block:
+    - name: Fail early if the distribution does not package Vagrant
+      ansible.builtin.assert:
+        that: ansible_facts.distribution == 'Debian'
+        fail_msg: >-
+          En arm64 Vagrant solo está disponible como paquete de Debian
+          (HashiCorp no lo publica y Ubuntu ya no lo empaqueta).
+          Este host es {{ ansible_facts.distribution }}.
+
+    - name: Install vagrant and vagrant-libvirt
+      ansible.builtin.apt:
+        name:
+          - vagrant
+          - vagrant-libvirt
+        state: present
+        update_cache: yes
+
+# ── Plugin (los dos caminos) ─────────────────────────────────────
+# El home del usuario se lee de /etc/passwd: no siempre es /home/<user>
+# (Lima, por ejemplo, usa /home/<user>.linux).
+- name: Look up the admin user's home directory
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ansible_user }}"
+
 # 'vagrant plugin install' no es idempotente por sí solo: reinstala y
 # reporta éxito aunque el plugin ya esté presente (verificado a mano: el
 # stdout dice "Installed the plugin" las dos veces). Por eso se comprueba
-# antes con 'vagrant plugin list' y solo se instala si falta.
+# antes con 'vagrant plugin list' y solo se instala si falta. En arm64 el
+# paquete de Debian ya lo deja instalado y aparece como "system".
 - name: Check if vagrant-libvirt plugin is already installed
   ansible.builtin.command: vagrant plugin list
   register: plugin_list
@@ -51,12 +89,13 @@
   become: yes
   become_user: "{{ ansible_user }}"
   environment:
-    HOME: "/home/{{ ansible_user }}"
+    HOME: "{{ ansible_facts.getent_passwd[ansible_user][4] }}"
 
+# El plugin se compila localmente: este paso puede tardar 1-2 minutos.
 - name: Install vagrant-libvirt plugin
   ansible.builtin.command: vagrant plugin install vagrant-libvirt
   become: yes
   become_user: "{{ ansible_user }}"
   environment:
-    HOME: "/home/{{ ansible_user }}"
+    HOME: "{{ ansible_facts.getent_passwd[ansible_user][4] }}"
   when: "'vagrant-libvirt' not in plugin_list.stdout"

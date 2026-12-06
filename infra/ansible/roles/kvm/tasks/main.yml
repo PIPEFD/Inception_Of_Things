@@ -1,27 +1,54 @@
 ---
 # Convierte el ADR-003 (docs/decisiones.md) en un fallo explícito: si el
-# tamaño de VM no soporta virtualización anidada, este rol para aquí en vez
-# de dejar que el fallo aparezca silenciosamente más tarde en 'vagrant up'
-# dentro de la VM anidada.
-- name: Check hardware virtualization extension is present (vmx/svm)
-  ansible.builtin.command: grep -oE 'vmx|svm' /proc/cpuinfo
-  register: cpu_virt_flag
-  changed_when: false
-  failed_when: cpu_virt_flag.stdout == ""
+# host no expone virtualización anidada, este rol para aquí en vez de dejar
+# que el fallo aparezca silenciosamente más tarde en 'vagrant up'.
+#
+# Se comprueba /dev/kvm y no los flags vmx/svm de /proc/cpuinfo: esos flags
+# solo existen en x86, así que en arm64 el rol fallaba aunque KVM funcionara.
+# /dev/kvm es lo que de verdad necesita QEMU, en cualquier arquitectura.
+- name: Check /dev/kvm exists
+  ansible.builtin.stat:
+    path: /dev/kvm
+  register: dev_kvm
 
-- name: Install KVM/libvirt and build dependencies for vagrant-libvirt
+- name: Fail early if the host has no nested virtualization
+  ansible.builtin.assert:
+    that: dev_kvm.stat.exists
+    fail_msg: >-
+      /dev/kvm no existe: este host no puede crear máquinas virtuales.
+      Azure: usa una serie con virtualización anidada (ADR-003).
+      Proxmox: la VM necesita cpu=host. Lima: vmType vz, nestedVirtualization
+      y un Mac M3 o posterior con macOS 15+.
+
+# El emulador depende de la arquitectura: qemu-system-x86 en amd64,
+# qemu-system-arm + firmware UEFI (las VMs arm64 solo arrancan con UEFI) en
+# arm64. qemu-utils trae qemu-img, que vagrant-libvirt usa para los discos.
+- name: Install KVM/libvirt
   ansible.builtin.apt:
-    name:
-      - qemu-kvm
+    name: "{{ kvm_common_packages + kvm_arch_packages[deb_arch] }}"
+    state: present
+    update_cache: yes
+  vars:
+    kvm_common_packages:
       - libvirt-daemon-system
       - libvirt-clients
-      - libvirt-dev  # necesario para compilar el plugin vagrant-libvirt (ver rol vagrant)
+      - qemu-utils
       - bridge-utils
       - cpu-checker  # provee kvm-ok
+    kvm_arch_packages:
+      amd64: [qemu-system-x86]
+      arm64: [qemu-system-arm, qemu-efi-aarch64]
+
+# Solo hacen falta si el plugin vagrant-libvirt se compila (Vagrant de
+# HashiCorp, amd64). En arm64 el plugin llega ya empaquetado por Debian.
+- name: Install build dependencies for the vagrant-libvirt plugin
+  ansible.builtin.apt:
+    name:
+      - libvirt-dev
       - ruby-dev
       - build-essential
     state: present
-    update_cache: yes
+  when: vagrant_from_hashicorp | bool
 
 - name: Start and enable libvirtd
   ansible.builtin.systemd:
@@ -29,7 +56,7 @@
     state: started
     enabled: yes
 
-- name: Add azureuser to kvm and libvirt groups
+- name: Add the admin user to kvm and libvirt groups
   ansible.builtin.user:
     name: "{{ ansible_user }}"
     groups: kvm,libvirt
@@ -38,9 +65,9 @@
 - name: Reset connection to apply group membership
   ansible.builtin.meta: reset_connection
 
-# La verificación real con la herramienta del subject (kvm-ok), no solo el
-# flag de /proc/cpuinfo: kvm-ok también comprueba que el módulo del kernel
-# está cargado y que no hay virtualización anidada desactivada por BIOS/host.
+# La verificación real con la herramienta del subject (kvm-ok), no solo la
+# existencia de /dev/kvm: también comprueba que el módulo del kernel está
+# cargado y que no está desactivado por BIOS/host.
 - name: Verify KVM acceleration is usable (kvm-ok)
   ansible.builtin.command: kvm-ok
   register: kvm_ok_result

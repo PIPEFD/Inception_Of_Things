@@ -1,0 +1,10 @@
+# Colecciones que usan los roles. ansible-core no trae ninguna: sin este
+# fichero, el playbook falla en otra máquina con "couldn't resolve module".
+#   community.general -> módulo ufw (rol common)
+#   ansible.posix     -> callbacks profile_tasks y timer (ansible.cfg)
+# Rango acotado a la versión mayor probada: una mayor nueva puede romper.
+collections:
+  - name: community.general
+    version: ">=12.5.0,<13.0.0"
+  - name: ansible.posix
+    version: ">=2.1.0,<3.0.0"
