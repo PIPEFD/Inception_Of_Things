@@ -1,0 +1,34 @@
+# Máquina host de la versión local (capa 1 en un Mac con Apple Silicon).
+#
+# Es el equivalente local de la instancia de Azure o de la VM de Proxmox: una
+# máquina Linux con KVM sobre la que Ansible instala libvirt + Vagrant y donde
+# corren p1, p2 y bonus. Se crea con 'make ENV=local infra'.
+#
+# Por qué Debian 13 y no Ubuntu: HashiCorp no publica Vagrant para Linux arm64
+# y Ubuntu ya no lo empaqueta. Debian 13 (trixie) sí trae los paquetes
+# vagrant y vagrant-libvirt para arm64 (ver docs/diario.md, 2026-12-02).
+#
+# La carpeta del repositorio NO se monta aquí porque su ruta depende de cada
+# persona: la añade el Makefile con --set al crear la máquina.
+base: template:debian-13
+
+# vz = Virtualization.framework de Apple. Es el único tipo de VM de Lima que
+# ofrece virtualización anidada, y solo en chips M3 o posteriores con
+# macOS 15 o superior. Sin esto no existe /dev/kvm dentro y Vagrant no puede
+# crear las máquinas de p1.
+vmType: vz
+nestedVirtualization: true
+
+# Dimensionado para p1 (2 VMs) o p2 (1 VM) más K3d de p3. El bonus (GitLab)
+# necesitará más memoria: se sube con 'make ENV=local infra LIMA_MEMORY=12'.
+cpus: 4
+memory: 8GiB
+disk: 60GiB
+
+# La plantilla base de Lima instala containerd para usar nerdctl. Aquí sobra:
+# Docker lo instala Ansible (rol docker), igual que en las otras versiones.
+containerd:
+  system: false
+  user: false
+
+mounts: []

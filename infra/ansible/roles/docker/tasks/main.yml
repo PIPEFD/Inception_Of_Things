@@ -1,6 +1,10 @@
 ---
 # Portado de cloud-1/roles/install_docker, adaptado al usuario de este
-# proyecto (azureuser, ver infra/terraform y el Makefile) en vez de "ansible".
+# proyecto (ADMIN_USER del Makefile) en vez de "ansible".
+#
+# Distribución, versión y arquitectura salen de los facts: Docker publica un
+# repo por distro (linux/ubuntu, linux/debian), y antes estaba escrito a mano
+# ubuntu/jammy/amd64.
 - name: Install prerequisites for Docker installation
   ansible.builtin.apt:
     name: python3-debian
@@ -18,7 +22,7 @@
   block:
     - name: Download official Docker GPG key
       ansible.builtin.get_url:
-        url: https://download.docker.com/linux/ubuntu/gpg
+        url: "https://download.docker.com/linux/{{ ansible_facts.distribution | lower }}/gpg"
         dest: /etc/apt/keyrings/docker.asc
         mode: '0644'
 
@@ -26,10 +30,10 @@
       ansible.builtin.deb822_repository:
         name: docker
         types: deb
-        architectures: amd64
+        architectures: "{{ deb_arch }}"
         signed_by: /etc/apt/keyrings/docker.asc
-        uris: https://download.docker.com/linux/ubuntu
-        suites: jammy
+        uris: "https://download.docker.com/linux/{{ ansible_facts.distribution | lower }}"
+        suites: "{{ ansible_facts.distribution_release }}"
         components: stable
         state: present
       register: docker_repo_status
@@ -45,7 +49,9 @@
       - docker-ce
       - docker-ce-cli
       - containerd.io
-      - docker-compose
+      # Sin el paquete 'docker-compose' (Compose v1, de la distro): el plugin
+      # ya da 'docker compose', y en Debian ese paquete arrastra docker.io,
+      # que choca con docker-ce.
       - docker-compose-plugin
     state: present
 
@@ -55,7 +61,7 @@
     state: started
     enabled: yes
 
-- name: Add azureuser to docker group
+- name: Add the admin user to docker group
   ansible.builtin.user:
     name: "{{ ansible_user }}"
     groups: docker

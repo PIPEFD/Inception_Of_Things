@@ -3,9 +3,24 @@
 # Orden de roles: kvm ANTES que vagrant (ADR-002 en docs/decisiones.md) — el
 # plugin vagrant-libvirt se compila al instalarse y necesita libvirt-dev,
 # que pone el rol kvm.
+#
+# El mismo playbook sirve para los tres hosts posibles:
+#   azure    Ubuntu x86_64  (instancia de Azure)
+#   proxmox  Ubuntu x86_64  (VM dentro del nodo Proxmox)
+#   local    Debian arm64   (VM de Lima en un Mac con Apple Silicon)
+# Por eso nada de lo que depende de la arquitectura o de la distribución se
+# escribe a mano en los roles: sale de los facts de abajo.
 - name: Aprovisionar host IoT
   hosts: iot_host
   become: yes
+
+  vars:
+    # Nombre Debian de la arquitectura (amd64/arm64) a partir del de kernel
+    # (x86_64/aarch64). Lo usan los repos apt y las descargas de binarios.
+    deb_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts.architecture] }}"
+    # HashiCorp solo publica Vagrant para Linux amd64. En arm64 se usan los
+    # paquetes de Debian (vagrant + vagrant-libvirt), ver rol vagrant.
+    vagrant_from_hashicorp: "{{ deb_arch == 'amd64' }}"
 
   roles:
     - common
