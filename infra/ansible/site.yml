@@ -4,15 +4,16 @@
 # plugin vagrant-libvirt se compila al instalarse y necesita libvirt-dev,
 # que pone el rol kvm.
 #
-# El mismo playbook sirve para los tres hosts posibles:
-#   azure    Ubuntu x86_64  (instancia de Azure)
-#   proxmox  Ubuntu x86_64  (VM dentro del nodo Proxmox)
-#   local    Debian arm64   (VM de Lima en un Mac con Apple Silicon)
+# El mismo playbook sirve para las cuatro cimentaciones (infra/make/*.mk):
+#   lima        Debian 13 arm64  (VM de Lima en un Mac con Apple Silicon)
+#   virtualbox  Ubuntu x86_64    (VM de VirtualBox en Ubuntu o WSL2)
+#   proxmox     Ubuntu x86_64    (VM dentro del nodo Proxmox)
+#   azure       Ubuntu x86_64    (instancia de Azure, retirada)
 # Por eso nada de lo que depende de la arquitectura o de la distribución se
 # escribe a mano en los roles: sale de los facts de abajo.
 - name: Aprovisionar host IoT
   hosts: iot_host
-  become: yes
+  become: true
 
   vars:
     # Nombre Debian de la arquitectura (amd64/arm64) a partir del de kernel

@@ -1,18 +1,17 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-# ─── Configuración ─────────────────────────────────────────────
-# TODO: ajusta a tu suscripción y región
-RG          ?= rg-iot-42
-LOCATION    ?= swedencentral
-VM_NAME     ?= vm-iot-host
-# Debe coincidir con admin_username en infra/terraform/variables.tf --
-# antes estaba repetido a mano en 4 sitios distintos de este Makefile.
-ADMIN_USER  ?= azureuser
-SSH_KEY     ?= $(HOME)/.ssh/iot42_rsa
-TF_DIR      ?= infra/terraform
+# Inception-of-Things — punto de entrada único.
+#
+# El proyecto se construye como un edificio, por capas (docs/decisiones.md):
+#   capa 0  cliente        este ordenador: make, ssh, venv con Ansible
+#   capa 1  cimentación    la VM host con /dev/kvm   ← cambia según ENV
+#   capa 2  estructura     Ansible (site.yml), igual para todas
+#   capa 3  plantas        p1, p2, p3, bonus, igual para todas
+#
+# Uso: make [ENV=<cimentación>] <objetivo>     (make foundations las lista)
+
 ANSIBLE_DIR ?= infra/ansible
-VAULT_PASS_FILE ?= $(HOME)/.iot42_vault_pass
 
 # Entorno virtual de Python para Ansible (ver 'make venv'). La versión se fija
 # aquí y no se toma del sistema: Ubuntu 22.04 trae 3.10, macOS con Homebrew
@@ -23,51 +22,6 @@ PY_VERSION ?= 3.12
 # Con el venv delante en el PATH, todos los ansible-* de las recetas usan
 # el del proyecto, no uno global que pueda tener otra versión.
 export PATH := $(CURDIR)/$(VENV)/bin:$(PATH)
-
-# IP del host: se obtiene de la salida de Terraform, nunca se escribe a mano
-HOST_IP = $(shell cd $(TF_DIR) && terraform output -raw public_ip 2>/dev/null)
-SSH     = ssh -i $(SSH_KEY) -o StrictHostKeyChecking=accept-new $(ADMIN_USER)@$(HOST_IP)
-REMOTE  = /home/$(ADMIN_USER)/iot
-
-# .env (gitignored): credenciales del Service Principal de Azure, así
-# terraform no depende de 'az login' interactivo de cada persona. Si no
-# existe, estas variables quedan vacías y terraform sigue usando la sesión
-# az normal -- .env es opcional, no obligatorio.
--include .env
-export ARM_CLIENT_ID ARM_CLIENT_SECRET ARM_TENANT_ID ARM_SUBSCRIPTION_ID
-# También exportados para que Ansible los lea vía lookup('env', ...) en
-# group_vars/iot_host.yml -- una sola fuente de verdad (este Makefile /
-# .env), en vez de repetir "azureuser" otra vez dentro de Ansible.
-export ADMIN_USER SSH_KEY
-
-# ─── Versión: azure (por defecto) o local ──────────────────────
-# local = una VM de Lima en este mismo ordenador (Mac con Apple Silicon M3 o
-# posterior y macOS 15+), definida en infra/local/lima.yaml. Usa el mismo
-# playbook y los mismos objetivos p1/p2/p3: solo cambia quién crea el host y
-# cómo se llega a él por SSH. Uso: make ENV=local <objetivo>
-ENV         ?= azure
-LIMA_NAME   ?= iot-local
-LIMA_MEMORY ?= 8
-ifeq ($(ENV),local)
-  LIMA_DIR      := $(HOME)/.lima/$(LIMA_NAME)
-  # Lima crea en la VM un usuario con tu mismo nombre y su propia clave SSH.
-  ADMIN_USER    := $(USER)
-  SSH_KEY       := $(HOME)/.lima/_config/user
-  # Lima reenvía el SSH de la VM a un puerto de localhost que elige al
-  # arrancar: se lee de limactl, nunca se escribe a mano. Vacío si la VM no
-  # está encendida, y entonces require-host corta con un mensaje claro.
-  HOST_IP        = $(shell limactl list --format '{{if eq .Status "Running"}}127.0.0.1{{end}}' $(LIMA_NAME) 2>/dev/null)
-  LIMA_SSH_PORT  = $(shell limactl list --format '{{.SSHLocalPort}}' $(LIMA_NAME) 2>/dev/null)
-  SSH            = ssh -F $(LIMA_DIR)/ssh.config lima-$(LIMA_NAME)
-  # El repo se monta en la VM en la misma ruta que tiene aquí (ver 'infra').
-  REMOTE         = $(CURDIR)
-else ifneq ($(ENV),azure)
-  $(error ENV debe ser 'azure' o 'local', no '$(ENV)')
-endif
-
-# El vault solo tiene credenciales de Azure (group_vars/azure): la versión
-# local no necesita ningún secreto (ADR-013), ni siquiera la contraseña.
-VAULT_ARGS = $(if $(filter azure,$(ENV)),--vault-password-file $(VAULT_PASS_FILE))
 
 # ─── Sistema cliente ────────────────────────────────────────────
 # Distingue macOS / WSL-Ubuntu / Ubuntu nativo. WSL se detecta aparte de
@@ -129,6 +83,9 @@ endef
 define log_fail
 	printf "  $(C_RED)[FALTA]$(C_RESET)  %-18s %s\n" "$(1)" "$(2)"
 endef
+define log_warn
+	printf "  $(C_YELLOW)[AVISO]$(C_RESET)  %-18s %s\n" "$(1)" "$(2)"
+endef
 
 # Spinner para comandos silenciosos y lentos (az vm start/deallocate: 30s-2min
 # sin salida). NO usar con terraform/ansible/vagrant: ahí el output en vivo
@@ -156,17 +113,81 @@ define with_spinner
 	rm -f "$$log"; \
 	exit $$status
 endef
-define log_warn
-	printf "  $(C_YELLOW)[AVISO]$(C_RESET)  %-18s %s\n" "$(1)" "$(2)"
-endef
 
-.PHONY: help infra infra-plan inventory provision check-host \
-        p1 p1-check p2 p2-check p3 p3-check verify \
-        ssh tunnel start stop destroy clean rebuild
+# ─── Cimentaciones (capa 1) ────────────────────────────────────
+# Cada cimentación es un fichero infra/make/<nombre>.mk. Todas cumplen el
+# mismo contrato: entregar "una VM Linux con /dev/kvm, accesible por SSH con
+# usuario y clave conocidos" (ADR-017). Lo que hay de la capa 2 hacia arriba
+# no sabe ni le importa cuál se está usando.
+#
+# Variables que define cada .mk:
+#   FOUNDATION_DESC        descripción de una línea (make foundations)
+#   FOUNDATION_TOOLS       herramientas del cliente que necesita (doctor)
+#   FOUNDATION_TOOLS_HINT  cómo instalarlas
+#   ADMIN_USER, SSH_KEY    usuario y clave del host (los lee Ansible)
+#   HOST_IP                vacío si el host no existe o está apagado
+#   HOST_PORT              puerto SSH del host
+#   SSH_OPTS, SSH_DEST     ssh $(SSH_OPTS) $(SSH_DEST) abre sesión en el host
+#   REMOTE                 ruta del repo dentro del host (solo llegan a ella
+#                          HOST_RW_DIRS y HOST_RO_DIRS, ver más abajo)
+#   INVENTORY_HOST         línea del host en inventory.ini
+#   INVENTORY_GROUPS       grupos extra del host (azure carga el vault)
+#   VAULT_ARGS             argumentos de vault para ansible-playbook
+# Recetas (define): foundation_up, foundation_start, foundation_stop,
+#   foundation_destroy, foundation_after_provision, foundation_tunnel
+# Opcional: BOOTSTRAP_EXTRA (objetivos extra de 'make bootstrap').
+#
+# Por defecto se elige la que corresponde al cliente, para que nadie tenga
+# que editar nada: Mac → lima, Linux → virtualbox. En WSL no hay una
+# evidente, así que hay que decirla (ENV=proxmox, por ejemplo).
+FOUNDATIONS := $(sort $(basename $(notdir $(wildcard infra/make/*.mk))))
+
+# Lo ÚNICO del repo que tiene que estar dentro del host, bajo $(REMOTE). Todo
+# lo demás (infra/ansible, infra/terraform, docs, .git, .env) se usa desde el
+# cliente. Cada cimentación lo lleva al host a su manera (Lima lo monta; una
+# remota lo copiaría) y no debe llevar nada más: así .env y .git nunca
+# llegan al host.
+#   HOST_RW_DIRS  con escritura: vagrant crea .vagrant/ dentro
+#   HOST_RO_DIRS  solo lectura
+HOST_RW_DIRS := p1 p2 p3 bonus
+HOST_RO_DIRS := infra/boxes
+
+ifeq ($(CLIENT_OS),macos)
+  DEFAULT_ENV := lima
+else ifeq ($(CLIENT_OS),linux)
+  DEFAULT_ENV := virtualbox
+endif
+ENV ?= $(DEFAULT_ENV)
+
+# 'local' era el nombre de lima antes de que hubiera varias cimentaciones
+# locales; se acepta para no romper lo que ya está escrito en docs/.
+ifeq ($(ENV),local)
+  override ENV := lima
+endif
+
+ifeq ($(ENV),)
+  $(error Este cliente ($(CLIENT_OS)) no tiene cimentación por defecto. Usa make ENV=<una de: $(FOUNDATIONS)>)
+endif
+ifeq ($(filter $(ENV),$(FOUNDATIONS)),)
+  $(error ENV='$(ENV)' no existe. Cimentaciones: $(FOUNDATIONS))
+endif
+
+include infra/make/$(ENV).mk
+
+SSH = ssh $(SSH_OPTS) $(SSH_DEST)
+
+# Los lee Ansible vía lookup('env', ...) en group_vars/iot_host.yml: una
+# sola fuente de verdad, la cimentación activa.
+export ADMIN_USER SSH_KEY
+
+.PHONY: help foundations status infra host-ip inventory provision check-host box \
+        p1 p1-check p1-down p2 p2-check p3 p3-check verify \
+        ssh tunnel start stop destroy rebuild require-host
 
 # ─── Ayuda ────────────────────────────────────────────────────
 help: ## Muestra esta ayuda
 	@printf "$(C_BOLD)Inception-of-Things — comandos disponibles$(C_RESET)\n"
+	@printf "Cimentación activa: $(C_BOLD)%s$(C_RESET) — %s\n" "$(ENV)" "$(FOUNDATION_DESC)"
 	@awk ' \
 	  BEGIN { FS = ":.*?## " } \
 	  /^# ─── .* ───/ { \
@@ -181,31 +202,24 @@ help: ## Muestra esta ayuda
 	  } \
 	' $(MAKEFILE_LIST)
 
+foundations: ## Lista las cimentaciones disponibles y su estado
+	@for f in $(FOUNDATIONS); do \
+	  desc=$$($(MAKE) --no-print-directory -s ENV=$$f foundation-desc 2>/dev/null); \
+	  mark=" "; [ "$$f" = "$(ENV)" ] && mark="*"; \
+	  printf " %s $(C_CYAN)%-11s$(C_RESET) %s\n" "$$mark" "$$f" "$$desc"; \
+	done
+
+foundation-desc:
+	@echo "$(FOUNDATION_DESC)"
+
 # ─── Guardas ───────────────────────────────────────────────────
 require-host:
-	@test -n "$(HOST_IP)" || { echo "No hay host. Ejecuta 'make ENV=$(ENV) infra' primero."; exit 1; }
+	@test -n "$(HOST_IP)" || { echo "No hay host ($(ENV)). Ejecuta 'make ENV=$(ENV) infra' o 'make ENV=$(ENV) start'."; exit 1; }
 
-# ─── Capa 1: infraestructura ───────────────────────────────────
-infra-plan: ## Muestra el plan de Terraform sin aplicarlo
-	cd $(TF_DIR) && terraform init -input=false && terraform plan
-
-# local: el repo se monta con escritura en la misma ruta, así Vagrant lee
-# p1/p2 y escribe su .vagrant/ sin copiar nada. Si la VM ya existe solo se
-# arranca: la ruta del montaje y la memoria se fijan al crearla.
-infra: ## Crea el host: VM de Azure, o VM de Lima con ENV=local
-ifeq ($(ENV),local)
-	$(call log_section,Creando la VM local con Lima)
-	@if limactl list -q 2>/dev/null | grep -qx '$(LIMA_NAME)'; then \
-	  limactl start --tty=false $(LIMA_NAME); \
-	else \
-	  limactl start --name=$(LIMA_NAME) --tty=false --memory=$(LIMA_MEMORY) \
-	    --set '.mounts=[{"location":"$(CURDIR)","writable":true}]' \
-	    infra/local/lima.yaml; \
-	fi
-else
-	$(call log_section,Creando la VM en Azure)
-	cd $(TF_DIR) && terraform init -input=false && terraform apply -auto-approve
-endif
+# ─── Capa 1: cimentación ───────────────────────────────────────
+infra: ## Crea (o arranca) el host de la cimentación activa
+	$(call log_section,Cimentación $(ENV): $(FOUNDATION_DESC))
+	$(foundation_up)
 	@# Make expande toda la receta ANTES de ejecutarla: aquí $(HOST_IP) aún
 	@# estaría vacío. Un make recursivo la vuelve a calcular con el host ya creado.
 	@$(MAKE) --no-print-directory host-ip
@@ -213,47 +227,76 @@ endif
 host-ip:
 	@echo "Host disponible en $(HOST_IP)"
 
-inventory: require-host ## Genera el inventario de Ansible desde la salida de Terraform o de Lima
-	@# Solo lo realmente dinámico (IP, y puerto en local). Usuario/clave/
-	@# intérprete viven en group_vars/iot_host.yml, expandidos desde el mismo
-	@# entorno (ADMIN_USER/SSH_KEY) que usa este Makefile.
-	@# En azure el host entra además en el grupo 'azure', que es el único que
-	@# carga el vault (group_vars/azure/vault.yml).
-ifeq ($(ENV),local)
-	@printf '[iot_host]\n%s ansible_port=%s\n' "$(HOST_IP)" "$(LIMA_SSH_PORT)" > $(ANSIBLE_DIR)/inventory.ini
-else
-	@printf '[iot_host]\n%s\n\n[azure:children]\niot_host\n' "$(HOST_IP)" > $(ANSIBLE_DIR)/inventory.ini
-endif
+start: ## Arranca el host (antes de una sesión de trabajo o la defensa)
+	$(foundation_start)
+
+stop: ## Detiene el host (libera memoria o deja de cobrar)
+	$(foundation_stop)
+
+destroy: ## Destruye el host y todo su contenido (pide confirmación)
+	@read -p "Esto borra el host ($(ENV)) y todo su contenido. ¿Seguro? [escribe 'si'] " ok; \
+	  [ "$$ok" = "si" ] || { echo "Cancelado."; exit 1; }
+	$(call log_section,Destruyendo la cimentación $(ENV))
+	$(foundation_destroy)
+
+status: ## Estado del host: encendido, SSH y KVM
+	@printf "$(C_BOLD)Cimentación:$(C_RESET) %s — %s\n" "$(ENV)" "$(FOUNDATION_DESC)"
+	@if [ -z "$(HOST_IP)" ]; then \
+	  $(call log_fail,host,apagado o sin crear: make ENV=$(ENV) infra); exit 1; \
+	fi; \
+	$(call log_ok,host,$(HOST_IP):$(HOST_PORT)); \
+	if $(SSH) -o ConnectTimeout=5 true 2>/dev/null; then \
+	  $(call log_ok,ssh,$(ADMIN_USER)); \
+	else \
+	  $(call log_fail,ssh,no responde); exit 1; \
+	fi; \
+	if $(SSH) '/usr/sbin/kvm-ok' >/dev/null 2>&1; then \
+	  $(call log_ok,kvm,/dev/kvm usable); \
+	else \
+	  $(call log_warn,kvm,sin KVM o sin aprovisionar: make ENV=$(ENV) provision); \
+	fi
+
+# ─── Capa 2: estructura (Ansible) ──────────────────────────────
+inventory: require-host ## Genera el inventario de Ansible desde la cimentación activa
+	@# Solo lo realmente dinámico (IP, puerto). Usuario/clave/intérprete viven
+	@# en group_vars/iot_host.yml, expandidos desde ADMIN_USER/SSH_KEY.
+	@{ printf '[iot_host]\n%s\n' "$(INVENTORY_HOST)"; \
+	   for g in $(INVENTORY_GROUPS); do printf '\n[%s:children]\niot_host\n' "$$g"; done; \
+	 } > $(ANSIBLE_DIR)/inventory.ini
 	@printf "$(C_GREEN)Inventario escrito:$(C_RESET) %s (%s, ENV=%s)\n" "$(ANSIBLE_DIR)/inventory.ini" "$(HOST_IP)" "$(ENV)"
 
-# ─── Capa 2: aprovisionamiento del host ────────────────────────
-provision: require-host inventory ## Instala KVM, Vagrant, Docker, kubectl y k3d
+provision: require-host inventory ## Instala KVM, Vagrant, Docker y kubectl en el host
 	$(call log_section,Aprovisionando el host ($(ENV)))
 	cd $(ANSIBLE_DIR) && ansible-playbook -i inventory.ini site.yml $(VAULT_ARGS)
-ifeq ($(ENV),local)
-	@# Lima reutiliza una conexión SSH maestra (ControlPersist) abierta al
-	@# arrancar, ANTES de que Ansible añadiera el usuario a docker/kvm/libvirt.
-	@# Cerrarla obliga a la siguiente a abrir sesión con los grupos nuevos;
-	@# si no, 'docker ps' da "permission denied" aunque el rol esté bien.
-	@ssh -F $(LIMA_DIR)/ssh.config -O exit lima-$(LIMA_NAME) 2>/dev/null || true
-endif
+	$(foundation_after_provision)
 
-check-host: require-host ## Verifica que el host puede virtualizar y tiene las herramientas
-	@# TODO: kvm-ok, vagrant --version, docker info, k3d version
+check-host: require-host ## Verifica que el host puede virtualizar
 	@# Ruta completa: kvm-ok está en /usr/sbin, que no entra en el PATH de una
 	@# sesión SSH no interactiva de un usuario normal (al menos en Debian).
 	$(SSH) '/usr/sbin/kvm-ok'
 
 # ─── Capa 3: el proyecto ───────────────────────────────────────
-p1: require-host ## Levanta el clúster de dos nodos (K3s server + agent)
+# Construye la box iot/debian13 dentro del host (ADR-018). Si ya existe no
+# hace nada, por eso p1 y p2 pueden depender de ella sin coste.
+box: require-host ## Construye la box de Vagrant iot/debian13 en el host
+	$(call log_section,Box iot/debian13)
+	$(SSH) 'cd $(REMOTE) && FORCE=$(FORCE) infra/boxes/build-debian13.sh'
+
+p1: require-host box ## Levanta el clúster de dos nodos (K3s server + agent)
 	$(call log_section,p1: K3s server + agent)
 	$(SSH) 'cd $(REMOTE)/p1 && vagrant up'
 
-p1-check: require-host ## Comprueba que ambos nodos están Ready con las IPs correctas
-	@# TODO: kubectl get nodes -o wide y validar 192.168.56.110/.111
-	@echo "TODO: verificación p1"
+# La comprobación corre en el cliente y entra al host por SSH: no hace falta
+# montar infra/checks en el host.
+p1-check: require-host ## Verifica p1 contra el subject, paso a paso (config, VMs, K3s)
+	$(call log_section,p1: verificación)
+	@HOST_SSH="$(SSH)" REMOTE="$(REMOTE)" infra/checks/p1.sh
 
-p2: require-host ## Levanta el nodo único con las tres apps y el Ingress
+# p1 y p2 usan la misma IP (192.168.56.110): no pueden estar arriba a la vez.
+p1-down: require-host ## Destruye las VMs de p1
+	$(SSH) 'cd $(REMOTE)/p1 && vagrant destroy -f'
+
+p2: require-host box ## Levanta el nodo único con las tres apps y el Ingress
 	$(call log_section,p2: tres apps tras el Ingress)
 	$(SSH) 'cd $(REMOTE)/p2 && vagrant up'
 
@@ -277,39 +320,9 @@ verify: check-host p1-check p2-check p3-check ## Ejecuta todas las verificacione
 ssh: require-host ## Abre una sesión en el host
 	$(SSH)
 
-# local: Lima reenvía solo a localhost del Mac los puertos que la VM abre,
-# así que no hace falta túnel: basta con abrir el navegador.
-tunnel: require-host ## Túnel SSH para la interfaz de Argo CD (localhost:8080)
+tunnel: require-host ## Acceso a la interfaz de Argo CD (localhost:8080)
 	@( sleep 1 && $(OPEN_CMD) http://localhost:8080 >/dev/null 2>&1 & )
-ifeq ($(ENV),local)
-	@echo "ENV=local: Lima ya reenvía localhost:8080, no hace falta túnel."
-else
-	ssh -i $(SSH_KEY) -L 8080:localhost:8080 $(ADMIN_USER)@$(HOST_IP) -N
-endif
-
-start: ## Arranca la VM (antes de una sesión de trabajo o la defensa)
-ifeq ($(ENV),local)
-	limactl start --tty=false $(LIMA_NAME)
-else
-	$(call with_spinner,Arrancando $(VM_NAME)...,az vm start -g $(RG) -n $(VM_NAME))
-endif
-
-stop: ## Detiene la VM (en Azure la libera para dejar de pagar cómputo)
-ifeq ($(ENV),local)
-	limactl stop $(LIMA_NAME)
-else
-	$(call with_spinner,Deteniendo $(VM_NAME)...,az vm deallocate -g $(RG) -n $(VM_NAME))
-endif
-
-destroy: ## Destruye toda la infraestructura (pide confirmación)
-	@read -p "Esto borra la VM ($(ENV)) y todo su contenido. ¿Seguro? [escribe 'si'] " ok; \
-	  [ "$$ok" = "si" ] || { echo "Cancelado."; exit 1; }
-	$(call log_section,Destruyendo infraestructura ($(ENV)))
-ifeq ($(ENV),local)
-	limactl delete --force $(LIMA_NAME)
-else
-	cd $(TF_DIR) && terraform destroy -auto-approve
-endif
+	$(foundation_tunnel)
 
 rebuild: destroy infra provision verify ## Prueba de reproducibilidad completa desde cero
 	$(call log_section,Reconstrucción completa)
@@ -319,14 +332,11 @@ rebuild: destroy infra provision verify ## Prueba de reproducibilidad completa d
 # Herramientas sin versión mínima exigida: basta con que existan.
 PLAIN_TOOLS := git ssh make
 
-# Herramientas con versión mínima: fallos de sintaxis o de provider por una
-# versión vieja son un fallo silencioso típico (funciona en tu máquina,
-# falla en la del compañero o en la VM de la defensa).
-TF_MIN  := 1.7.0
+# Versión mínima de Ansible: fallos por una versión vieja son un fallo
+# silencioso típico (funciona en tu máquina, falla en la del compañero).
 ANS_MIN := 2.15.0
-AZ_MIN  := 2.60.0
 
-.PHONY: doctor ssh-key login bootstrap venv vault-pass vault-edit vault-view
+.PHONY: doctor doctor-client doctor-foundation bootstrap venv
 
 # --allow-existing: rehacer el venv sin borrarlo (idempotente). Las
 # colecciones van a infra/ansible/collections por el collections_path de
@@ -351,10 +361,20 @@ define check_version
 	fi
 endef
 
-doctor: ## Verifica herramientas y versiones (más clave SSH y Azure si ENV=azure)
+# Dos mitades independientes: lo que necesita cualquier cliente y lo que
+# necesita la cimentación activa. Se ejecutan las dos aunque falle la
+# primera, para ver todo lo que falta de una vez.
+doctor: ## Verifica el cliente y las herramientas de la cimentación activa
+	@fail=0; \
+	$(MAKE) --no-print-directory doctor-client || fail=1; \
+	$(MAKE) --no-print-directory doctor-foundation || fail=1; \
+	if [ $$fail -eq 0 ]; then printf "$(C_GREEN)$(C_BOLD)Cliente listo.$(C_RESET)\n"; \
+	else printf "$(C_RED)$(C_BOLD)Faltan requisitos (ver arriba).$(C_RESET)\n"; exit 1; fi
+
+doctor-client:
 	@fail=0; \
 	printf "$(C_BOLD)Sistema cliente:$(C_RESET) %s\n" "$(CLIENT_OS)"; \
-	printf "$(C_BOLD)Herramientas (solo presencia):$(C_RESET)\n"; \
+	printf "$(C_BOLD)Herramientas:$(C_RESET)\n"; \
 	for t in $(PLAIN_TOOLS); do \
 	  if command -v $$t >/dev/null 2>&1; then \
 	    if [ "$$t" = "ssh" ]; then vflag="-V"; else vflag="--version"; fi; \
@@ -363,81 +383,24 @@ doctor: ## Verifica herramientas y versiones (más clave SSH y Azure si ENV=azur
 	    $(call log_fail,$$t,); fail=1; \
 	  fi; \
 	done; \
-	printf "$(C_BOLD)Herramientas (con versión mínima):$(C_RESET)\n"; \
 	if [ -x "$(VENV)/bin/ansible-playbook" ]; then \
 	  $(call check_version,ansible-playbook,$(ANS_MIN),$(VENV)/bin/ansible-playbook --version < /dev/null 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); \
 	else \
 	  $(call log_fail,ansible-playbook,no está en $(VENV): ejecuta 'make venv'); fail=1; \
 	fi; \
-	if [ "$(ENV)" = "azure" ]; then \
-	  if command -v terraform >/dev/null 2>&1; then \
-	    $(call check_version,terraform,$(TF_MIN),terraform version -json | python3 -c "import sys; import json; print(json.load(sys.stdin)['terraform_version'])"); \
+	exit $$fail
+
+doctor-foundation:
+	@fail=0; \
+	printf "$(C_BOLD)Cimentación %s:$(C_RESET) %s\n" "$(ENV)" "$(FOUNDATION_DESC)"; \
+	for t in $(FOUNDATION_TOOLS); do \
+	  if command -v $$t >/dev/null 2>&1; then \
+	    $(call log_ok,$$t,$$($$t --version 2>&1 | head -1 | cut -c1-40)); \
 	  else \
-	    $(call log_fail,terraform,); fail=1; \
+	    $(call log_fail,$$t,$(FOUNDATION_TOOLS_HINT)); fail=1; \
 	  fi; \
-	  if command -v az >/dev/null 2>&1; then \
-	    $(call check_version,az,$(AZ_MIN),az version -o json | python3 -c "import sys; import json; print(json.load(sys.stdin)['azure-cli'])"); \
-	  else \
-	    $(call log_fail,az,); fail=1; \
-	  fi; \
-	  printf "$(C_BOLD)Clave SSH:$(C_RESET)\n"; \
-	  if [ -f "$(SSH_KEY)" ]; then \
-	    perms=$$(stat -f "%Lp" "$(SSH_KEY)" 2>/dev/null || stat -c "%a" "$(SSH_KEY)"); \
-	    if [ "$$perms" = "600" ]; then $(call log_ok,$(SSH_KEY),); \
-	    else $(call log_warn,$(SSH_KEY),permisos $$perms (deben ser 600)); fail=1; fi; \
-	  else \
-	    $(call log_fail,$(SSH_KEY),ejecuta 'make ssh-key'); fail=1; \
-	  fi; \
-	  printf "$(C_BOLD)Azure:$(C_RESET)\n"; \
-	  if az account show >/dev/null 2>&1; then \
-	    $(call log_ok,suscripción,$$(az account show --query name -o tsv)); \
-	  else \
-	    $(call log_fail,az login,ejecuta 'make login'); fail=1; \
-	  fi; \
-	else \
-	  printf "$(C_BOLD)Versión local (Lima):$(C_RESET)\n"; \
-	  if command -v limactl >/dev/null 2>&1; then \
-	    $(call log_ok,limactl,$$(limactl --version | cut -c1-40)); \
-	  else \
-	    $(call log_fail,limactl,macOS: brew install lima); fail=1; \
-	  fi; \
-	fi; \
-	if [ $$fail -eq 0 ]; then printf "$(C_GREEN)$(C_BOLD)Cliente listo.$(C_RESET)\n"; \
-	else printf "$(C_RED)$(C_BOLD)Faltan requisitos (ver arriba).$(C_RESET)\n"; exit 1; fi
+	done; \
+	exit $$fail
 
-# RSA y no ed25519: el provider azurerm de Terraform valida en el propio
-# cliente que la clave de admin_ssh_key sea RSA y rechaza ed25519, aunque
-# Azure sí lo acepta a nivel de API. No es cosa de versión del provider.
-ssh-key: ## Genera la clave SSH del proyecto si no existe
-	@if [ -f "$(SSH_KEY)" ]; then \
-	  printf "$(C_YELLOW)Ya existe:$(C_RESET) %s\n" "$(SSH_KEY)"; \
-	else \
-	  mkdir -p $$(dirname $(SSH_KEY)); \
-	  ssh-keygen -t rsa -b 4096 -f $(SSH_KEY) -C "iot-42" -N ""; \
-	  chmod 600 $(SSH_KEY); \
-	  printf "$(C_GREEN)Clave creada.$(C_RESET) La pública se pasa a Terraform, la privada NUNCA se versiona.\n"; \
-	fi
-
-login: ## Inicia sesión en Azure y muestra la suscripción activa
-	@az account show >/dev/null 2>&1 || az login
-	@az account show --query "{suscripcion:name, id:id}" -o table
-
-vault-pass: ## Genera la contraseña del vault si no existe (fuera del repo)
-	@if [ -f "$(VAULT_PASS_FILE)" ]; then \
-	  printf "$(C_YELLOW)Ya existe:$(C_RESET) %s\n" "$(VAULT_PASS_FILE)"; \
-	else \
-	  openssl rand -base64 32 > "$(VAULT_PASS_FILE)"; \
-	  chmod 600 "$(VAULT_PASS_FILE)"; \
-	  printf "$(C_GREEN)Contraseña del vault creada.$(C_RESET) NUNCA se versiona.\n"; \
-	fi
-
-vault-edit: vault-pass ## Edita infra/ansible/group_vars/azure/vault.yml cifrado
-	cd $(ANSIBLE_DIR) && EDITOR=$${EDITOR:-vi} ansible-vault edit group_vars/azure/vault.yml --vault-password-file $(VAULT_PASS_FILE)
-
-vault-view: vault-pass ## Muestra el contenido descifrado (solo en tu terminal, no lo compartas)
-	cd $(ANSIBLE_DIR) && ansible-vault view group_vars/azure/vault.yml --vault-password-file $(VAULT_PASS_FILE)
-
-# ssh-key y login solo tienen sentido en azure: en local Lima trae su propia
-# clave y no hay cuenta en la nube (ADR-013).
-bootstrap: venv $(if $(filter azure,$(ENV)),ssh-key login) doctor ## Deja el cliente listo desde cero
+bootstrap: venv $(BOOTSTRAP_EXTRA) doctor ## Deja el cliente listo desde cero
 	$(call log_section,Cliente listo)

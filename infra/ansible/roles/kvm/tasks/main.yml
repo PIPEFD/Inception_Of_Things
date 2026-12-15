@@ -35,6 +35,9 @@
       - qemu-utils
       - bridge-utils
       - cpu-checker  # provee kvm-ok
+      # virt-customize, para construir la box (infra/boxes). En arm64 ya
+      # llega como dependencia de vagrant-libvirt; en amd64 no.
+      - libguestfs-tools
     kvm_arch_packages:
       amd64: [qemu-system-x86]
       arm64: [qemu-system-arm, qemu-efi-aarch64]

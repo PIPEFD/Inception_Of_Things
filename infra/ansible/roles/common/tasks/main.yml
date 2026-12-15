@@ -15,9 +15,18 @@
       - ufw
     state: present
 
-# Defensa en profundidad: el NSG de Azure ya restringe a solo 22, pero un
-# firewall local evita que un puerto abierto por error en el NSG (o algo
-# que escuche en 0.0.0.0 sin querer) quede expuesto sin una segunda barrera.
+# Defensa en profundidad: todo cerrado hacia dentro salvo SSH. Aunque la
+# cimentación ya filtre (NSG en Azure, NAT en Proxmox), algo que escuche en
+# 0.0.0.0 sin querer no queda expuesto sin una segunda barrera.
+#
+# Qué implica en cada cimentación para ver las apps (p2, Argo CD de p3):
+#   lima        no afecta: Lima reenvía los puertos de la VM entrando por
+#               localhost, que ufw no filtra.
+#   virtualbox  pendiente: habrá que reenviar puertos o abrirlos solo hacia
+#   proxmox     la red interna; o usar 'make tunnel' (SSH), que no necesita
+#               abrir nada. Preferible el túnel: no amplía la superficie.
+# Lo que pasa DENTRO del host (libvirt, docker) no lo toca: esas redes son
+# internas y ufw solo filtra lo que entra por las interfaces del host.
 - name: Allow SSH before enabling ufw (evita cortar el propio acceso)
   community.general.ufw:
     rule: allow

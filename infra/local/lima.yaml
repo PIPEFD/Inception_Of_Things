@@ -2,14 +2,15 @@
 #
 # Es el equivalente local de la instancia de Azure o de la VM de Proxmox: una
 # máquina Linux con KVM sobre la que Ansible instala libvirt + Vagrant y donde
-# corren p1, p2 y bonus. Se crea con 'make ENV=local infra'.
+# corren p1, p2 y bonus. Se crea con 'make ENV=lima infra'.
 #
 # Por qué Debian 13 y no Ubuntu: HashiCorp no publica Vagrant para Linux arm64
 # y Ubuntu ya no lo empaqueta. Debian 13 (trixie) sí trae los paquetes
 # vagrant y vagrant-libvirt para arm64 (ver docs/diario.md, 2026-12-02).
 #
-# La carpeta del repositorio NO se monta aquí porque su ruta depende de cada
-# persona: la añade el Makefile con --set al crear la máquina.
+# Los montajes NO se definen aquí porque su ruta depende de cada persona: los
+# añade el Makefile con --set al crear la máquina, y son solo las carpetas
+# que el host necesita (HOST_RW_DIRS / HOST_RO_DIRS), nunca el repo entero.
 base: template:debian-13
 
 # vz = Virtualization.framework de Apple. Es el único tipo de VM de Lima que
@@ -20,7 +21,7 @@ vmType: vz
 nestedVirtualization: true
 
 # Dimensionado para p1 (2 VMs) o p2 (1 VM) más K3d de p3. El bonus (GitLab)
-# necesitará más memoria: se sube con 'make ENV=local infra LIMA_MEMORY=12'.
+# necesitará más memoria: se sube con 'make ENV=lima infra LIMA_MEMORY=12'.
 cpus: 4
 memory: 8GiB
 disk: 60GiB

@@ -82,7 +82,7 @@ cuenta en la nube.
 - Crear la VM de Lima con Terraform: no hay un provider mantenido, y Lima
   ya es declarativo y guarda su propio estado.
 
-**Decisión.** `make ENV=local` crea el host con Lima
+**Decisión.** `make ENV=lima` crea el host con Lima
 (`infra/local/lima.yaml`, Debian 13 arm64) y lo configura con el mismo
 `site.yml` que el resto de versiones. Terraform solo se usa donde hay una
 API remota y un estado que compartir (Azure, Proxmox).
@@ -103,6 +103,50 @@ conocidos*. Eso es lo que permite que la capa 2 (Ansible) y la capa 3
   mano: sale de los facts (`deb_arch`, `distribution_release`).
 - El vault pasa a `group_vars/azure/`: la versión local no pide ningún
   secreto.
+
+## ADR-018: Box de Vagrant propia, construida desde la imagen cloud de Debian
+
+**Contexto.** p1 y p2 necesitan una box de Vagrant para libvirt. En arm64
+(host Lima) no existe ninguna box de Debian para libvirt en el registro
+público, y ese registro cierra el 2026-12-31 (riesgo R1). La box oficial
+`debian/trixie64` solo existe para amd64.
+
+**Opciones consideradas.**
+- Una box distinta por arquitectura, elegida en el Vagrantfile: el
+  Vagrantfile de p1/p2 (código evaluado) tendría que saber en qué
+  arquitectura corre, y en arm64 no hay ninguna que elegir.
+- Box de terceros (generic/*, bento/*): sin libvirt + arm64 para Debian 13,
+  y dependen igualmente del registro que cierra.
+- Construirla con Packer: otra herramienta más y un instalador completo de
+  Debian, cuando ya existe una imagen oficial lista para arrancar.
+- Partir de la imagen cloud oficial (`debian-13-genericcloud-<arch>.qcow2`),
+  verificarla con SHA512 y adaptarla con `virt-customize`.
+
+**Decisión.** `infra/boxes/build-debian13.sh` construye la box
+`iot/debian13` dentro del host, en la arquitectura del host, y la añade a
+Vagrant. `make box` la ejecuta, y `make p1` / `make p2` dependen de ella
+(si ya existe no hace nada). El Vagrantfile solo dice
+`config.vm.box = "iot/debian13"`.
+
+**Qué cambia respecto a la imagen original** (detalle y porqué en el
+script):
+- Sin cloud-init: no hay datasource; usuario y red se dejan hechos.
+- Usuario `vagrant` con la clave insegura de Vagrant y sudo sin contraseña.
+- Interfaces `eth0`/`eth1` (`net.ifnames=0`): el subject pide la IP en eth1.
+- DHCP solo en `eth0`; `eth1` la configura Vagrant con la IP fija.
+- `machine-id` a `uninitialized`: cada VM genera el suyo y sus claves SSH.
+- Disco de 20 GB, rsync, sin actualizaciones automáticas.
+- En arm64, el Vagrantfile de la box fija UEFI (AAVMF), sin vídeo ni ACPI.
+
+**Consecuencias.**
+- No dependemos del registro de Vagrant ni de terceros: solo de
+  `cloud.debian.org`, verificado por suma.
+- Primera construcción ~1 min; dos VMs de p1 arrancan en ~30 s.
+- Probado en arm64 (Lima). El camino amd64 está escrito pero sin probar
+  hasta tener la cimentación VirtualBox o Proxmox.
+- Al reconstruir con `FORCE=1`, el volumen base antiguo queda en el pool
+  de libvirt (`virsh vol-list default`). No se borra automáticamente porque
+  los discos de las VMs existentes dependen de él.
 
 ## Notas de seguridad transversales
 

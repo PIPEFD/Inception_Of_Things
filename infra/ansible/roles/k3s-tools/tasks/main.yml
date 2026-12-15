@@ -1,6 +1,12 @@
 ---
 # kubectl en el host: hace falta para hablar con los K3s que levantarán las
 # VMs de p1/p2 (que corren dentro de este host, vía Vagrant+libvirt).
+#
+# K3d NO se instala aquí, a propósito. El subject (parte 3) exige "a script
+# to install all the necessary packages and tools during your defense": eso
+# es p3/scripts. Si Ansible lo dejara instalado, la parte de instalación de
+# ese script nunca se ejecutaría en nuestro host y no sabríamos si funciona
+# hasta la defensa (diario 2026-12-12).
 - name: Check current kubectl version (if installed)
   ansible.builtin.command: kubectl version --client -o json
   register: kubectl_current
