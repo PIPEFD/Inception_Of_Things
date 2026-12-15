@@ -1,0 +1,52 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+require "securerandom"
+require "fileutils"
+ENV["VAGRANT_NO_PARALLEL"] = "yes"
+ENV["VAGRANT_DEFAULT_PROVIDER"] ||= "libvirt"
+
+SERVER_IP = "192.168.56.110"
+WORKER_IP = "192.168.56.111"
+K3S_VERSION = "v1.37.3+k3s1"
+
+TOKEN_FILE = File.join(__dir__, ".vagrant", "k3s-agent-token")
+
+unless File.exist?(TOKEN_FILE)
+  FileUtils.mkdir_p(File.dirname(TOKEN_FILE))
+  File.open(TOKEN_FILE, File::WRONLY | File::CREAT | File::EXCL, 0600) do |f|
+    f.write(SecureRandom.hex(32))
+  end
+end
+AGENT_TOKEN = File.read(TOKEN_FILE).strip
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "rocky10"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-Vagrant-Libvirt-10.3-20261112.0.x86_64.vagrant.libvirt.box"
+
+  config.vm.define "cbustamaS" do |server|
+    server.vm.hostname = "cbustamaS"
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider :libvirt do |lv|
+      lv.memory = 2048
+      lv.cpus = 1
+    end
+    server.vm.provision "shell", path: "scripts/server.sh", run: "once",
+                                 env: { "NODE_IP" => SERVER_IP,
+                                        "K3S_VERSION" => K3S_VERSION,
+                                        "AGENT_TOKEN" => AGENT_TOKEN }
+  end
+
+  config.vm.define "cbustamaSW" do |worker|
+    worker.vm.hostname = "cbustamaSW"
+    worker.vm.network "private_network", ip: WORKER_IP
+    worker.vm.provision "shell", path: "scripts/agent.sh", run: "once",
+                                 env: { "NODE_IP" => WORKER_IP,
+                                        "SERVER_IP" => SERVER_IP,
+                                        "K3S_VERSION" => K3S_VERSION,
+                                        "AGENT_TOKEN" => AGENT_TOKEN }
+    worker.vm.provider :libvirt do |lv|
+      lv.memory = 512
+      lv.cpus = 1
+    end
+  end
+end

@@ -22,3 +22,7 @@ id_*
 
 # Ansible
 infra/ansible/inventory.ini
+
+#WIndows file
+*:Zone.Identifier
+
