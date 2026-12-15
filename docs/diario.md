@@ -41,7 +41,7 @@ elige por arquitectura (`qemu-system-x86` o `qemu-system-arm` + firmware
 UEFI). Aprovechamos para quitar `amd64` y `jammy` escritos a mano en los
 roles `docker`, `vagrant` y `k3s-tools`: ahora salen de los facts.
 
-**Verificación.** `make ENV=local provision` termina con `failed=0`.
+**Verificación.** `make ENV=lima provision` termina con `failed=0`.
 
 ---
 
@@ -55,7 +55,7 @@ auto`, `ControlPersist yes`) que se abre al arrancar la VM, antes de que
 Ansible añada el usuario a `docker`, `kvm` y `libvirt`. Las sesiones nuevas
 reutilizan esa conexión y heredan los grupos antiguos.
 
-**Solución.** `make ENV=local provision` cierra la conexión maestra al
+**Solución.** `make ENV=lima provision` cierra la conexión maestra al
 terminar (`ssh -O exit`). La siguiente abre sesión con los grupos nuevos.
 
 **Verificación.** Tras `provision`, `id -nG` dentro de la VM incluye
@@ -103,7 +103,7 @@ contrato ("una VM Linux con /dev/kvm, accesible por SSH").
 | Herramientas | libvirt crea la red `192.168.56.1/24` del subject | OK |
 | Anidación | VM Debian 13 dentro de la VM de Lima con `qemu -accel kvm` | login en 18 s |
 
-Destruir y reconstruir (`make ENV=local destroy infra provision check-host`)
+Destruir y reconstruir (`make ENV=lima destroy infra provision check-host`)
 tarda 3 min 21 s (2026-12-02).
 
 ---
@@ -122,3 +122,260 @@ confirmar: hay que mirarlo en el portal.
 **Consecuencia.** Refuerza la decisión de no depender de Azure como host
 (ADR-017). El estado de Terraform ha quedado desfasado y se limpiará al
 retirar Azure.
+
+---
+
+## 2026-12-07 · `ACPI requires UEFI on this architecture` al crear VMs arm64
+
+**Síntoma.** `vagrant up` con la box arm64 falla al definir el dominio:
+`virDomainDefineXML failed: unsupported configuration: ACPI requires UEFI`.
+
+**Causa.** vagrant-libvirt activa por defecto las features `acpi`, `apic` y
+`pae` (pensadas para x86). Con `loader` y sin `nvram`, declara el firmware
+como ROM (`type='rom'`) y libvirt no lo considera UEFI. En aarch64 libvirt
+exige UEFI para ACPI. Poner `nvram` no sirve en una box: sería una ruta fija
+compartida por todas las VMs.
+
+**Solución.** El Vagrantfile interno de la box arm64 pone `features = []`.
+El kernel arm64 arranca con el device tree que genera QEMU.
+
+**Verificación.** Las VMs llegan al login (visto por consola serie).
+
+---
+
+## 2026-12-07 · Vagrant espera hasta el timeout: no hay claves SSH de host
+
+**Síntoma.** La VM arranca, pero `vagrant up` acaba en "Timed out while
+waiting for the machine to boot". En la consola serie: `FAILED to start
+ssh.service`.
+
+**Causa.** La imagen cloud de Debian no trae claves de host de SSH: las crea
+cloud-init, que hemos desactivado. Debian tiene `sshd-keygen.service`, pero
+con `ConditionFirstBoot=yes`, y systemd solo considera primer arranque si
+`/etc/machine-id` no existe o contiene `uninitialized`. Lo habíamos vaciado,
+y un fichero vacío no cuenta.
+
+**Solución.** El script escribe `uninitialized` en `/etc/machine-id`. Arregla
+a la vez las claves SSH y que cada VM tenga su propio machine-id (si no, el
+DHCP de libvirt daría la misma IP a las dos).
+
+**Verificación.** `cat /etc/machine-id` es distinto en cada VM y `eth0`
+recibe IPs distintas.
+
+---
+
+## 2026-12-07 · `sudo: /etc/sudoers.d/vagrant is owned by uid 501`
+
+**Síntoma.** Vagrant entra por SSH, pero no cambia el hostname ni levanta
+`eth1`: `sudo` pide contraseña.
+
+**Causa.** `virt-customize --upload` conserva el uid del fichero de origen
+(501, el usuario que ejecuta el script). sudo ignora un fichero de sudoers
+que no sea de root.
+
+**Solución.** `chown root:root` de los ficheros subidos dentro del propio
+`virt-customize`.
+
+**Verificación.** `vagrant ssh <vm> -c 'sudo -n id -u'` → `0`; hostname e IP
+de eth1 correctos y ping entre `192.168.56.110` y `.111`.
+
+---
+
+## 2026-12-07 · `mount.nfs: Connection timed out` en /vagrant
+
+**Síntoma.** Con la box ya correcta, `vagrant up` tarda ~6 min y falla
+montando `/vagrant`.
+
+**Causa.** Con libvirt, la carpeta compartida por defecto (`.` → `/vagrant`)
+es de tipo NFS, que necesita un servidor NFS en el host.
+
+**Solución.** Pendiente de decidir en el Vagrantfile de p1 (código
+evaluado): desactivarla o elegir otro tipo (rsync viene en la box).
+
+---
+
+## 2026-12-07 · Primer `vagrant up` en paralelo falla subiendo la box
+
+**Síntoma.** La primera vez que se usa la box, una de las dos VMs falla en
+`handle_storage_pool.rb`; la otra arranca. El segundo `vagrant up` funciona.
+
+**Causa.** Las dos VMs intentan copiar a la vez la box al pool de libvirt.
+Solo ocurre mientras el volumen base no existe.
+
+**Solución.** Pendiente: `vagrant up --no-parallel` la primera vez, o
+asumirlo. Se observó una sola vez.
+
+---
+
+## 2026-12-07 · El host veía el repo entero, incluido `.env`
+
+**Síntoma.** No era un fallo, sino exposición: la VM de Lima montaba todo
+el repo con escritura. Desde dentro se podían leer las credenciales del
+Service Principal (`.env`) y reescribir `.git`.
+
+**Causa.** Montar `$(CURDIR)` era lo más simple, pero el host solo ejecuta
+Vagrant (p1, p2, bonus), K3d (p3) y el script de la box. Ansible y Terraform
+corren en el cliente.
+
+**Solución.** El Makefile define una sola vez qué carpetas necesita el host
+(`HOST_RW_DIRS := p1 p2 p3 bonus`, `HOST_RO_DIRS := infra/boxes`). Lima
+monta solo esas, en la misma ruta que en el Mac. Las cimentaciones remotas
+usarán la misma lista para copiar.
+
+**Verificación.** Tras `make destroy infra provision check-host` (4 min
+30 s): dentro de la VM, `ls` de la raíz del repo muestra solo `bonus infra
+p1 p2 p3`; `.env` no existe; `p1/` admite escritura; `infra/boxes/` es de
+solo lectura.
+
+---
+
+## 2026-12-12 · Ansible aceptaba cualquier clave de host
+
+**Síntoma.** No había error visible. `ansible.cfg` tenía
+`host_key_checking = False`, y `~/.ssh/known_hosts` había acumulado una
+entrada `[127.0.0.1]:<puerto>` por cada VM de Lima reconstruida.
+
+**Causa.** Con la comprobación desactivada, Ansible se conecta aunque la
+clave del host no coincida: un intermediario pasaría desapercibido. Además,
+Lima elige un puerto distinto en cada arranque, así que las entradas viejas
+nunca se limpian y un puerto reutilizado apuntaría a una clave caducada.
+
+**Solución.** `ssh_args` con `StrictHostKeyChecking=accept-new` para todas las
+cimentaciones. En lima, el inventario usa además el `known_hosts` que Lima
+regenera para su VM, con el alias `lima-iot-local` en vez de
+`127.0.0.1:<puerto>`.
+
+**Verificación.** `make provision` termina con `failed=0` y no añade líneas a
+`~/.ssh/known_hosts`. Con un `known_hosts` falso, Ansible para con
+"Host key verification failed".
+
+---
+
+## 2026-12-12 · K3d no lo instala Ansible, a propósito
+
+**Contexto.** Al dibujar los roles vimos que ninguno instala K3d, y p3 lo
+necesita.
+
+**Decisión.** Dejarlo así. El subject exige, en la parte 3, "a script to
+install all the necessary packages and tools during your defense". Ese script
+es `p3/scripts`. Si Ansible dejara K3d instalado, la instalación del script
+nunca se ejecutaría en nuestro host y no sabríamos si funciona hasta la
+defensa. Queda documentado en el rol `k3s-tools`.
+
+**Pendiente.** Docker y kubectl sí los instala Ansible, y el script de p3
+también debe instalarlos. Mismo problema: hay que decidir si se quitan de
+Ansible antes de empezar p3.
+
+---
+
+## 2026-12-15 · `vagrant up` reutilizaba las VMs viejas de p1
+
+**Síntoma.** El primer `make p1` con el Vagrantfile nuevo paró con
+`Call to virDomainSetMemory failed: Requested operation is not valid: domain
+is not running`. En el siguiente intento las VMs arrancaron, pero Vagrant dijo
+`Machine already provisioned` y no ejecutó ningún script.
+
+**Causa.** En libvirt seguían `p1_dbonillaS` y `p1_dbonillaSW`, creadas días
+antes con otra configuración (512 MB) y apagadas. `vagrant up` no crea una VM
+si ya existe: la arranca. Al hacerlo, vagrant-libvirt intenta ajustar la
+memoria a la del Vagrantfile, y libvirt no deja cambiarla en caliente en una
+VM apagada. Además, `.vagrant/machines/` conservaba la marca de "ya
+provisionada" del primer `up`, así que los scripts nuevos nunca se ejecutaban.
+
+**Solución.** `make p1-down` (`vagrant destroy -f`) y `make p1`. Las VMs de p1
+son desechables: todo lo que importa sale del Vagrantfile y de `scripts/`.
+
+**Verificación.** Tras cambiar la configuración de las máquinas, `make p1-down
+&& make p1` crea VMs nuevas y el log muestra `Running provisioner: shell`.
+
+---
+
+## 2026-12-15 · El bloque del proveedor se ignoraba sin avisar
+
+**Síntoma.** Ninguno visible: lo encontramos revisando el Vagrantfile. Los
+valores de `lv.cpus` y `lv.memory` no llegaban a las VMs, que se habrían
+creado con los valores por defecto de vagrant-libvirt.
+
+**Causa.** `config.vm.provider ":libvirt" do |lv|`. Con comillas es la cadena
+`":libvirt"`, no el símbolo `:libvirt`: Vagrant lo toma como la configuración
+de un proveedor que no existe y no la aplica a ninguna máquina.
+
+**Solución.** `config.vm.provider :libvirt do |lv|`, sin comillas.
+
+**Verificación.** El paso 2 de `make p1-check` comprueba 1 CPU y memoria
+≤ 1024 MB dentro de cada VM, no en el Vagrantfile. Con el error, el valor
+correcto se habría dado solo por coincidencia.
+
+---
+
+## 2026-12-15 · Guardas de variables que no guardaban nada
+
+**Síntoma.** `server.sh` paraba con `NODE_IP: falta NODE_IP` y después con
+`SERVER_IP: falta SERVER_IP`. `worker.sh`, en cambio, no se quejaba de nada
+aunque le faltaran las mismas variables.
+
+**Causa.** Tres fallos distintos:
+
+- El Vagrantfile no pasaba `NODE_IP` en `env:`. En un intento la añadimos
+  sustituyendo `SERVER_IP` en vez de sumarla: `env:` es un hash, y cada
+  variable es un par más.
+- En `worker.sh` las guardas estaban escritas `: "K3S_TOKEN:?falta…}"`, sin
+  `${`. Eso es una cadena literal: `:` la ignora y el script sigue. Era una
+  guarda que no comprobaba nada.
+- `INSTALL_K3S_EXEC= "server …"`: con un espacio después del `=`, bash asigna
+  una cadena vacía y ejecuta `"server …"` como si fuera un comando.
+
+**Solución.** Cada script exige solo lo que usa: el servidor `K3S_TOKEN` y
+`NODE_IP`; el agente además `SERVER_IP`, para construir `K3S_URL`. Las guardas
+van con `"${VAR:?mensaje}"` y las asignaciones sin espacios.
+
+**Verificación.** `bash -n p1/scripts/*.sh` en el Mac antes de cada intento.
+Si quitas una variable del `env:`, el aprovisionamiento para con `falta <VAR>`
+en vez de continuar.
+
+---
+
+## 2026-12-15 · El aprovisionamiento terminaba en verde sin instalar K3s
+
+**Síntoma.** `vagrant provision dbonillaSW` terminaba sin errores, pero
+`make p1-check` daba `k3s-agent no está activo` y `dbonillaSW no aparece en
+kubectl get nodes`. En la VM no existía `/usr/local/bin/k3s` y el journal de
+`k3s-agent` estaba vacío.
+
+**Causa.** La tubería acababa en `curl -sfL https://get.k3s.io | … bash -n`
+(después `sh -n`). `-n` le dice al intérprete que lea el script y compruebe la
+sintaxis *sin ejecutarlo*. El instalador es sintácticamente válido, así que
+salía con código 0: para `set -e` y para Vagrant todo había ido bien. Se coló
+al copiar el comando que usábamos para revisar los scripts en el Mac.
+
+**Solución.** `… | sh -`. El guion solo significa "lee el script de la entrada
+estándar".
+
+**Verificación.** Durante el aprovisionamiento aparecen las líneas
+`[INFO] Downloading binary` y `systemd: Starting k3s-agent`, y el paso 3 de
+`make p1-check` pasa entero.
+
+**Lección.** Un código de salida 0 dice que nada falló, no que algo se hizo.
+Por eso `p1-check` comprueba el resultado (servicio activo, nodo `Ready`) y no
+se fía de lo que devuelve `vagrant`.
+
+---
+
+## 2026-12-15 · p1 cerrado tras destruir y reconstruir
+
+**Criterio.** `make p1-down && make p1 && make p1-check` desde cero, sin tocar
+nada a mano.
+
+**Resultado.** Los tres pasos de `p1-check` en verde. Las VMs tenían 2 minutos
+de vida y los nodos unos 95 s, así que la comprobación es de máquinas nuevas.
+Desde `dbonillaS`, el usuario `vagrant` ve los dos nodos con `kubectl`, sin
+`sudo`:
+
+```
+dbonillas    Ready   control-plane,master   192.168.56.110   v1.27.4+k3s1
+dbonillasw   Ready   <none>                 192.168.56.111   v1.27.4+k3s1
+```
+
+**Notas.** El token vive en `p1/.vagrant/k3s_token` (permisos `600`, ignorado
+por `.gitignore`) y sobrevive a `vagrant destroy`: es uno por entorno, no uno
+por VM. Para rotarlo, borra el archivo antes del `up`.
