@@ -6,15 +6,15 @@ Los diagramas anteriores muestran qué piezas hay. Estos muestran qué ocurre y 
 
 ![Recorrido: de make al proyecto desplegado](img/flujo_make.png)
 
-Los pasos 2 y 3 solo existen en la versión `azure`. En `local` se pasa del paso 1 al 4, porque la máquina ya está creada.
+El recorrido empieza dentro de la máquina base, que ya está creada.
 
-Los nombres `make azure` y `make local` son los que tenemos previstos. Hoy el Makefile solo tiene los pasos de `azure`, repartidos en `make infra`, `make provision` y `make p1 p2 p3`.
+Hoy el Makefile todavía está escrito para Azure: entra por SSH en la instancia y reparte los pasos en `make infra`, `make provision` y `make p1 p2 p3`. Adaptarlo para que se ejecute dentro de la propia máquina está anotado como [deuda D3](11-riesgos-y-deuda.md#deuda-técnica).
 
 Preguntas para investigar:
 
-1. Si el paso 4 encuentra que falta algo y lo instala, ¿cómo te enteras de qué ha cambiado en tu máquina?
+1. Si el paso 2 encuentra que falta algo y lo instala, ¿cómo te enteras de qué ha cambiado en tu máquina?
 2. ¿Qué pasos se pueden repetir sin efectos secundarios y cuáles no?
-3. p1 y p2 usan la misma dirección, `192.168.56.110`. ¿Qué implica eso para el orden de los pasos 6 y 7?
+3. p1 y p2 usan la misma dirección, `192.168.56.110`. ¿Qué implica eso para el orden de los pasos 4 y 5?
 
 ## Una petición en p2
 

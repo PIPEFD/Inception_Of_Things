@@ -36,6 +36,8 @@ Cada diagrama va seguido de una lista de preguntas para investigar. Son las preg
 
 Empezamos este documento el 13 de noviembre de 2026, con la versión 4.0 del subject. Ese mismo día salió la 4.1 y lo adaptamos; los cambios están en [restricciones](02-restricciones.md#qué-cambió-de-la-versión-40-a-la-41). Tenemos prevista la entrega entre la última semana de noviembre y la primera de diciembre de 2026.
 
+Al principio el proyecto tenía dos versiones: una en Azure y otra en una máquina virtual local. El 4 de diciembre de 2026 caducó nuestra suscripción de estudiante de Azure y nos quedamos solo con la local. El motivo y lo que cambió están en la [decisión 16](09-decisiones.md#adr-016-retiramos-azure-y-queda-solo-la-versión-local). Las decisiones de la etapa con Azure siguen en el documento, marcadas como sustituidas.
+
 El subject nos obliga a usar Vagrant. HashiCorp anunció el 12 de noviembre de 2026 que Vagrant llega al final de su vida útil a finales de 2026, y su registro público de boxes deja de funcionar el 31 de diciembre de 2026. La versión 4.1 del subject ya lo tiene en cuenta y pide que el box no dependa de ese registro. Si alguien reconstruye este proyecto más adelante y Vagrant falla, la causa más probable es que ha dejado de tener soporte. Los detalles y lo que hemos hecho para reducir el problema están en [riesgos](11-riesgos-y-deuda.md) y en la [decisión 7](09-decisiones.md#adr-007-de-dónde-sale-el-box).
 
 ## Cómo se generan los diagramas
@@ -52,7 +54,7 @@ Para regenerarlas después de cambiar un fichero `.c4` hace falta Node 20 o supe
 |---|---|
 | `especificacion.c4` | Los tipos de caja y su color |
 | `modelo.c4` | Las piezas del proyecto y sus relaciones |
-| `despliegue.c4` | Dónde se ejecuta cada pieza en cada versión |
+| `despliegue.c4` | Dónde se ejecuta cada pieza |
 | `vistas.c4` | Qué muestra cada diagrama |
 | `fondo-blanco.mjs` | Pone fondo blanco a las imágenes para que se lean en el modo oscuro de GitHub |
 | `pisos-isometrico.mjs` | Dibuja el diagrama por pisos, que LikeC4 no sabe hacer |

@@ -47,11 +47,11 @@ Empezamos el proyecto con la versión 4.0. El 13 de noviembre de 2026 comparamos
 
 | Restricción | Consecuencia |
 |---|---|
-| Uno de nosotros trabaja con un Mac de procesador Apple (ARM) | Su ordenador no puede ejecutar máquinas virtuales x86 a velocidad normal. Es el origen de la versión `azure` |
-| Los ordenadores del campus son Ubuntu y no dan permisos de administrador | No se puede instalar nada en ellos directamente. La versión `local` tiene que vivir dentro de una máquina virtual donde sí haya permisos |
-| El campus exige que la corrección se haga en una máquina virtual | En `local` es esa máquina virtual Ubuntu. En `azure` es la instancia |
+| Uno de nosotros trabaja con un Mac de procesador Apple (ARM) | Su ordenador no puede ejecutar máquinas virtuales x86 a velocidad normal. Fue el origen de la versión `azure`, ya retirada |
+| Los ordenadores del campus son Ubuntu y no dan permisos de administrador | No se puede instalar nada en ellos directamente. El proyecto tiene que vivir dentro de una máquina virtual donde sí haya permisos |
+| El campus exige que la corrección se haga en una máquina virtual | Esa máquina virtual Ubuntu es donde se ejecuta todo el proyecto |
 | Vagrant llega al final de su vida útil a finales de 2026 | El subject lo exige, así que lo usamos. Ver [riesgos](11-riesgos-y-deuda.md) |
-| Nuestra cuenta de Azure es de estudiante | Crédito limitado y posible tope de tamaño de máquina |
+| Nuestra suscripción de estudiante de Azure caducó el 4 de diciembre de 2026 | No tenemos nube. Todo tiene que funcionar en un ordenador nuestro o del campus |
 | Entrega entre finales de noviembre y principios de diciembre de 2026 | Unas tres semanas desde el inicio de este documento |
 
 ## Las que nos ponemos nosotros

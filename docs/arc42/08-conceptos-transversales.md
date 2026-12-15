@@ -4,7 +4,7 @@ Reglas que valen para todas las partes del proyecto.
 
 ## Un valor, un solo sitio
 
-Escribimos cada dato una sola vez. La dirección de la instancia de Azure sale de Terraform y nadie la copia a mano. El nombre de usuario y la ruta de la clave salen del Makefile y Ansible los lee de ahí. Las versiones de las herramientas irán juntas en un único fichero.
+Escribimos cada dato una sola vez. El nombre de usuario de la máquina base sale del Makefile y Ansible lo lee de ahí. Las versiones de las herramientas irán juntas en un único fichero.
 
 El motivo es práctico: un valor repetido en cuatro sitios acaba siendo distinto en alguno de ellos.
 
@@ -16,15 +16,9 @@ Por eso instalamos cada herramienta en una versión concreta. El subject pide la
 
 ## Secretos
 
-Ningún secreto entra en el repositorio sin cifrar. El detalle está en [seguridad.md](../seguridad.md); en resumen:
+Ningún secreto entra en el repositorio. Desplegar no necesita que nadie nos pase uno: los que usa el proyecto, como el token de K3s de p1 o las contraseñas de Argo CD y GitLab, se generan durante el despliegue y no se guardan en el repositorio.
 
-| Qué | Dónde vive |
-|---|---|
-| Clave SSH del proyecto | En el ordenador de cada uno de nosotros, fuera del repositorio |
-| Credenciales de Azure | En un fichero `.env` que Git ignora, y cifradas en el vault de Ansible |
-| Contraseña del vault | En el ordenador de cada uno de nosotros, fuera del repositorio |
-
-La versión `local` no debe necesitar ninguno de ellos. Hoy todavía pide la contraseña del vault, y está anotado como [deuda](11-riesgos-y-deuda.md).
+Queda un resto de la etapa con Azure: el vault de Ansible con las credenciales de Azure sigue en el repositorio, cifrado y sin uso, y Ansible todavía pide su contraseña. Está anotado como [deuda D2](11-riesgos-y-deuda.md#deuda-técnica).
 
 El repositorio público de p3 solo contiene los ficheros de la aplicación. Nada de `infra/` va allí.
 
@@ -32,17 +26,15 @@ El repositorio público de p3 solo contiene los ficheros de la aplicación. Nada
 
 Un fallo que aparece tarde y sin explicación cuesta horas. Preferimos que el proyecto se pare al principio y diga qué falta.
 
-El ejemplo que ya existe: si la instancia de Azure es de una familia que no permite virtualización anidada, Azure la crea sin protestar y el problema aparece mucho después, al levantar la primera máquina de Vagrant. El proyecto lo comprueba nada más instalar KVM y se detiene ahí con un mensaje que lo explica.
-
-La comprobación previa de la versión `local` sigue la misma idea.
+El ejemplo más claro es la virtualización anidada. Si la máquina base no la permite, todo se instala sin protestar y el problema aparece mucho después, al levantar la primera máquina de Vagrant. Por eso el proyecto lo comprueba nada más instalar KVM y se detiene ahí con un mensaje que lo explica.
 
 ## Superficie de red mínima
 
-La instancia de Azure solo abre el puerto de SSH. Las aplicaciones y la página de Argo CD no se publican en internet: se llega a ellas a través de un túnel SSH. Dentro de la instancia hay además un cortafuegos propio, por si la regla de Azure fallara.
+No publicamos nada fuera de la máquina virtual donde se despliega. Las máquinas de p1 y p2 viven en una red privada dentro de ella, y las aplicaciones y la página de Argo CD se abren desde dentro.
 
 ## Destruir y reconstruir
 
-No damos una parte por terminada hasta que funciona después de borrarla y volver a crearla desde cero. Aplicamos esta regla a las dos versiones. Una versión que no se reconstruye con regularidad deja de funcionar sin que nadie lo note.
+No damos una parte por terminada hasta que funciona después de borrarla y volver a crearla desde cero. Una parte que no se reconstruye con regularidad deja de funcionar sin que nadie lo note.
 
 ## Trazabilidad
 

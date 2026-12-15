@@ -18,16 +18,15 @@ const CIAN = '#67e8f9'
 
 const PISOS = [
   {
-    nombre: 'Azure',
-    detalle: 'La nube de Microsoft',
-    enLocal: 'En local: nuestro ordenador',
-    icono: 'nube',
+    nombre: 'Ordenador x86',
+    detalle: 'El del campus o el nuestro',
+    icono: 'ordenador',
     color: VERDE,
   },
   {
-    nombre: 'Instancia Ubuntu x86',
-    detalle: 'La crea Terraform',
-    enLocal: 'En local: una máquina virtual Ubuntu',
+    nombre: 'Máquina virtual Ubuntu x86',
+    detalle: 'La creamos nosotros. Es la que pide el subject',
+    nota: 'En Windows: el propio WSL2',
     icono: 'ubuntu',
     color: AMBAR,
   },
@@ -100,8 +99,9 @@ function geometria(i) {
 
 function icono(nombre, x, y) {
   const t = `translate(${n(x - 12)} ${n(y - 12)})`
-  if (nombre === 'nube') {
-    return `<path transform="${t}" d="M6.5 19a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.5 8.6 5.2 5.2 0 0 1 17.8 19z" fill="none" stroke="#e8eef5" stroke-width="1.7" stroke-linejoin="round"/>`
+  if (nombre === 'ordenador') {
+    return `<g transform="${t}" fill="none" stroke="#e8eef5" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">` +
+      `<rect x="3" y="4" width="18" height="12" rx="1.6"/><path d="M12 16v4M8.5 20h7"/></g>`
   }
   if (nombre === 'chip') {
     const patas = [9, 12, 15].map(p =>
@@ -174,11 +174,11 @@ function rotulo(i) {
       `<tspan dx="10">${esc(p.nombre)}</tspan></text>`,
     `<text x="${COLUMNA_X}" y="${n(y + 16)}" font-family="${FUENTE}" font-size="12.5" fill="#8fa3b8">${esc(p.detalle)}</text>`,
   ]
-  if (p.enLocal) {
-    const ancho = p.enLocal.length * 7.3 + 20
+  if (p.nota) {
+    const ancho = p.nota.length * 7.3 + 20
     lineas.push(
       `<rect x="${COLUMNA_X}" y="${n(y + 24)}" width="${n(ancho)}" height="20" rx="5" fill="#0b1a20" stroke="${CIAN}" stroke-opacity="0.7" stroke-width="1"/>`,
-      `<text x="${COLUMNA_X + 10}" y="${n(y + 38)}" font-family="${FUENTE}" font-size="12" fill="${CIAN}">${esc(p.enLocal)}</text>`,
+      `<text x="${COLUMNA_X + 10}" y="${n(y + 38)}" font-family="${FUENTE}" font-size="12" fill="${CIAN}">${esc(p.nota)}</text>`,
     )
   }
   return lineas.join('\n  ')
@@ -191,7 +191,7 @@ const cima = geometria(PISOS.length - 1)
 const suelo = geometria(0)
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${ALTO}" width="${ANCHO}" height="${ALTO}" role="img" aria-labelledby="titulo descripcion">
-  <title id="titulo">Por pisos: de Azure al contenedor</title>
+  <title id="titulo">Por pisos: del ordenador al contenedor</title>
   <desc id="descripcion">Siete placas apiladas. De abajo arriba: ${PISOS.map(p => esc(p.nombre)).join(', ')}. Cada una vive dentro de la anterior.</desc>
   <defs>
     <pattern id="puntos" width="26" height="26" patternUnits="userSpaceOnUse">
@@ -216,8 +216,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ANCHO} ${ALT
   <rect width="${ANCHO}" height="${ALTO}" rx="14" fill="#070b10"/>
   <rect width="${ANCHO}" height="${ALTO}" rx="14" fill="url(#puntos)"/>
 
-  <text x="44" y="56" font-family="${FUENTE}" font-size="21" font-weight="700" fill="#f4f7fa">Por pisos: de Azure al contenedor</text>
-  <text x="44" y="80" font-family="${FUENTE}" font-size="13" fill="#8fa3b8">Una aplicación de p2 en la versión azure. Cada piso vive dentro del de abajo.</text>
+  <text x="44" y="56" font-family="${FUENTE}" font-size="21" font-weight="700" fill="#f4f7fa">Por pisos: del ordenador al contenedor</text>
+  <text x="44" y="80" font-family="${FUENTE}" font-size="13" fill="#8fa3b8">Una aplicación de p2. Cada piso vive dentro del de abajo.</text>
 
   <line x1="58" y1="${n(suelo.cy)}" x2="58" y2="${n(cima.cy)}" stroke="#5d7388" stroke-width="1.2" marker-end="url(#punta)"/>
   <text transform="translate(46 ${n((suelo.cy + cima.cy) / 2)}) rotate(-90)" text-anchor="middle" font-family="${FUENTE}" font-size="12" fill="#5d7388" letter-spacing="1">más adentro</text>

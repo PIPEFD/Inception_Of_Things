@@ -30,11 +30,11 @@ El proyecto tiene cinco partes. Cuatro son las carpetas que se evalúan. La quin
 
 ![Nivel 3: puesto de mando](img/mando.png)
 
-El Makefile es la única puerta de entrada. Terraform solo interviene en la versión `azure`. Ansible y Vagrant intervienen en las dos. Vagrant crea las máquinas de p1 y p2; p3 y el bonus no las necesitan.
+El Makefile es la única puerta de entrada. Ansible deja lista la máquina base y Vagrant crea las máquinas de p1 y p2. p3 y el bonus no las necesitan.
 
 Preguntas para investigar:
 
-1. ¿Qué diferencia hay entre lo que hace Terraform y lo que hace Ansible? ¿Por qué no basta con uno de los dos?
+1. Ansible y Vagrant preparan máquinas los dos. ¿Qué diferencia hay entre lo que hace cada uno, y sobre qué máquina actúa cada uno?
 2. Ansible puede ejecutarse dos veces seguidas sin romper nada. ¿Cómo se llama esa propiedad y por qué importa en un comando que "comprueba y arregla"?
 3. ¿Por qué el orden en que Ansible instala las cosas importa en este proyecto? La [decisión 2](../decisiones.md) da la pista.
 

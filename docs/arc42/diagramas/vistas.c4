@@ -6,7 +6,7 @@ views {
   view contexto {
     title 'Nivel 1 · Contexto'
     description 'Quién usa el proyecto y de qué servicios de fuera depende.'
-    include equipo, jurado, iot, azure, github, dockerhub, descargas
+    include equipo, jurado, iot, github, dockerhub, descargas
     include equipo -> iot with {
       title 'desplegamos y comprobamos que funciona'
     }
@@ -98,9 +98,7 @@ views {
   // ───────────── Recorridos ─────────────
   dynamic view flujo_make {
     title 'Recorrido · De make al proyecto desplegado'
-    equipo -> iot.mando.make 'make azure o make local'
-    iot.mando.make -> iot.mando.terraform 'solo en azure: crea la instancia'
-    iot.mando.terraform -> azure 'pide la máquina'
+    equipo -> iot.mando.make 'lanzamos make'
     iot.mando.make -> iot.mando.ansible 'comprueba requisitos y arregla'
     iot.mando.make -> iot.mando.vagrant 'levanta p1 y p2'
     iot.mando.vagrant -> iot.p1 'crea <login>S y <login>SW'
@@ -130,27 +128,8 @@ views {
   }
 
   // ───────────── Despliegue ─────────────
-  deployment view despliegue_azure {
-    title 'Despliegue · Versión azure'
-    include
-      v_azure,
-      v_azure.portatil,
-      v_azure.portatil.*,
-      v_azure.nube,
-      v_azure.nube.instancia,
-      v_azure.nube.instancia.kvm,
-      v_azure.nube.instancia.kvm.*,
-      v_azure.nube.instancia.kvm.p1s.*,
-      v_azure.nube.instancia.kvm.p1sw.*,
-      v_azure.nube.instancia.kvm.p2s.*,
-      v_azure.nube.instancia.docker,
-      v_azure.nube.instancia.docker.k3d,
-      v_azure.nube.instancia.docker.k3d.*
-    autoLayout TopBottom
-  }
-
-  deployment view despliegue_local {
-    title 'Despliegue · Versión local'
+  deployment view despliegue {
+    title 'Despliegue'
     include
       v_local,
       v_local.pc,

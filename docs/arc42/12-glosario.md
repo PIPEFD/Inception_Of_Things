@@ -11,7 +11,7 @@ Una línea por término, para poder seguir el documento. Profundizar en cada uno
 | KVM | La parte de Linux que permite ejecutar máquinas virtuales a velocidad casi normal |
 | libvirt | El programa que gestiona las máquinas virtuales de KVM: las crea, las arranca y les da red |
 | x86 y ARM | Dos familias de procesadores. Un programa hecho para una no funciona directamente en la otra |
-| Instancia | El nombre que Azure da a una máquina virtual alquilada |
+| Instancia | El nombre que Azure da a una máquina virtual alquilada. Aparece en las decisiones de la etapa con Azure |
 | WSL2 | Una máquina virtual con Linux que Windows trae integrada |
 
 ## Vagrant
@@ -64,7 +64,7 @@ Una línea por término, para poder seguir el documento. Profundizar en cada uno
 | Término | Qué es |
 |---|---|
 | Make | Programa que ejecuta listas de pasos definidas en un fichero llamado Makefile |
-| Terraform | Herramienta que crea recursos en la nube a partir de ficheros de texto |
+| Terraform | Herramienta que crea recursos en la nube a partir de ficheros de texto. La usamos para crear la instancia de Azure hasta que retiramos esa versión |
 | Ansible | Herramienta que instala y configura programas en una máquina a partir de ficheros de texto |
 | Rol de Ansible | Un bloque de instrucciones de Ansible dedicado a una sola cosa, por ejemplo instalar Docker |
 | Vault de Ansible | Fichero cifrado donde Ansible guarda secretos |

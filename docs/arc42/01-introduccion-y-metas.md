@@ -15,14 +15,9 @@ Hemos decidido hacer también el bonus.
 
 ## Qué añadimos nosotros
 
-El subject deja libre cómo preparar la máquina sobre la que se trabaja. Nosotros ofrecemos dos versiones del mismo proyecto:
+El subject deja libre cómo preparar la máquina sobre la que se trabaja. Nosotros añadimos un comando que, dentro de una máquina virtual Ubuntu, comprueba qué le falta, lo instala y despliega las tres partes.
 
-| Versión | Dónde se ejecuta | Para qué sirve |
-|---|---|---|
-| `azure` | En una instancia de Azure creada para la ocasión | La defensa en 42: un entorno igual para los dos |
-| `local` | En una máquina virtual Ubuntu del propio ordenador | Que el proyecto siga funcionando cuando ya no haya cuenta de Azure |
-
-Las dos versiones despliegan exactamente lo mismo. Solo cambia quién crea la máquina y dónde está.
+Hasta el 4 de diciembre de 2026 había una segunda versión que hacía lo mismo en una instancia de Azure. La retiramos cuando caducó nuestra suscripción de estudiante, como explica la [decisión 16](09-decisiones.md#adr-016-retiramos-azure-y-queda-solo-la-versión-local).
 
 ## Metas de calidad
 
@@ -32,7 +27,7 @@ Estas cinco metas ordenan nuestras decisiones. Van por prioridad.
 |---|---|---|
 | 1 | Se puede defender | Los dos sabemos explicar cada línea de lo que se evalúa |
 | 2 | Se puede reconstruir | Tras borrarlo todo, un solo comando lo deja funcionando otra vez |
-| 3 | Dura | Funciona sin Azure y después de que cambien las versiones de las herramientas |
+| 3 | Dura | Funciona sin servicios de pago y después de que cambien las versiones de las herramientas |
 | 4 | Lo ejecuta otra persona | Otra persona lo despliega sin editar ningún fichero y sin preguntarnos |
 | 5 | No expone nada | El repositorio no contiene contraseñas, claves ni direcciones reales |
 

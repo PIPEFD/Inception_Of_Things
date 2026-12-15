@@ -2,21 +2,21 @@
 
 Seis ideas ordenan nuestro diseño.
 
-## Una misma base para las dos versiones
+## Una sola base
 
-Todo lo que se evalúa se ejecuta dentro de una máquina Ubuntu x86 capaz de crear máquinas virtuales en su interior. Esa máquina es el suelo común. Lo que ocurre de ahí hacia dentro es idéntico en `azure` y en `local`, así que defendemos un solo proyecto.
+Todo lo que se evalúa se ejecuta dentro de una máquina Ubuntu x86 capaz de crear máquinas virtuales en su interior. Esa máquina es el suelo del proyecto. Da igual si está en el campus o en nuestro ordenador: de ella hacia dentro todo es igual, así que defendemos un solo proyecto.
 
-## Las versiones solo se distinguen en cómo se consigue esa máquina
+## La máquina base la crea quien usa el proyecto
 
-En `azure`, Terraform crea la instancia y nuestro ordenador le da órdenes a distancia. En `local`, la máquina virtual ya existe en el propio ordenador y damos las órdenes desde dentro. El diagrama de [despliegue](07-vista-de-despliegue.md) muestra las dos situaciones.
+El proyecto empieza dentro de esa máquina. Crearla queda fuera, porque cada ordenador tiene un programa de máquinas virtuales distinto ([decisión 5](09-decisiones.md#adr-005-local-significa-estar-dentro-de-una-máquina-ubuntu-x86)). Al principio teníamos además una versión que la creaba en Azure con Terraform. La retiramos en diciembre de 2026 ([decisión 16](09-decisiones.md#adr-016-retiramos-azure-y-queda-solo-la-versión-local)).
 
 ## Un único punto de entrada
 
-Quien llega al repositorio usa `make` y elige versión. No necesita conocer Terraform, Ansible ni Vagrant para desplegar, aunque sí para explicar lo que ocurre.
+Quien llega al repositorio usa `make`. No necesita conocer Ansible ni Vagrant para desplegar, aunque sí para explicar lo que ocurre.
 
 ## Comprobar antes de actuar, y arreglar lo que falte
 
-Antes de desplegar, el proyecto mira si la máquina cumple los requisitos. Si falta algo, lo dice y lo instala. Las instrucciones de instalación son las mismas en las dos versiones, para que no se desincronicen.
+Antes de desplegar, el proyecto mira si la máquina cumple los requisitos. Si falta algo, lo dice y lo instala. La lista de requisitos vive en un solo sitio, los roles de Ansible.
 
 ## Versiones fijadas
 
@@ -24,14 +24,14 @@ Instalamos cada herramienta en una versión concreta, anotada en un único sitio
 
 ## No depender de lo que tiene fecha de caducidad
 
-Lo que depende de un servicio con fecha de cierre conocida lo sustituimos por una fuente que mantenga la propia distribución o que controlemos nosotros. El primer caso es el box de Vagrant: su registro público cierra el 31 de diciembre de 2026 y la versión 4.1 del subject ya exige indicar otra procedencia.
+Lo que depende de un servicio con fecha de cierre conocida lo sustituimos por una fuente que mantenga la propia distribución o que controlemos nosotros. El primer caso es el box de Vagrant: su registro público cierra el 31 de diciembre de 2026 y la versión 4.1 del subject ya exige indicar otra procedencia. La cuenta de Azure fue el segundo, y caducó antes de la entrega.
 
 ## Cómo responde cada idea a las metas
 
 | Meta | Ideas que la sostienen |
 |---|---|
-| Se puede defender | Una misma base, un único punto de entrada |
+| Se puede defender | Una sola base, un único punto de entrada |
 | Se puede reconstruir | Comprobar y arreglar, versiones fijadas |
-| Dura | Versión `local`, versiones fijadas, nada con fecha de caducidad |
+| Dura | Una sola base sin servicios de pago, versiones fijadas, nada con fecha de caducidad |
 | Lo ejecuta otra persona | Un único punto de entrada, comprobar y arreglar |
-| No expone nada | Los secretos de Azure no intervienen en la versión `local` |
+| No expone nada | Desplegar no necesita que nadie nos pase un secreto |

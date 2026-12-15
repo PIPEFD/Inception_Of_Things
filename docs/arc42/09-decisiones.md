@@ -1,24 +1,28 @@
 # 9. Decisiones
 
-Las decisiones 1 a 3 son anteriores a este documento y siguen en [decisiones.md](../decisiones.md). Las decisiones 4 a 15 las planteamos el 13 de noviembre de 2026. Las ha aceptado uno de nosotros y falta que el otro las revise.
+Las decisiones 1 a 3 son anteriores a este documento y siguen en [decisiones.md](../decisiones.md). Las decisiones 4 a 15 las planteamos el 13 de noviembre de 2026. Las ha aceptado uno de nosotros y falta que el otro las revise. La 16 la tomamos juntos el 4 de diciembre de 2026. La 6, la 7, la 8 y la 17 las cerramos el 11 de diciembre de 2026, después de probarlas en máquinas de prueba.
+
+Cuando una decisión deja de valer no la borramos: la marcamos como sustituida y dejamos su texto, para que se vea qué pensábamos y por qué cambió.
 
 | N.º | Decisión | Estado |
 |---|---|---|
-| 1 | [La máquina base está en Azure en lugar de usar VirtualBox en local](../decisiones.md) | Aceptada |
+| 1 | [La máquina base está en Azure en lugar de usar VirtualBox en local](../decisiones.md) | Sustituida por la [16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) |
 | 2 | [Ansible instala KVM antes que Vagrant](../decisiones.md) | Aceptada |
-| 3 | [La instancia de Azure es de una familia con virtualización anidada](../decisiones.md) | Aceptada |
-| 4 | [Dos versiones: azure y local](#adr-004-dos-versiones-azure-y-local) | Aceptada |
+| 3 | [La instancia de Azure es de una familia con virtualización anidada](../decisiones.md) | Sustituida por la [16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) |
+| 4 | [Dos versiones: azure y local](#adr-004-dos-versiones-azure-y-local) | Sustituida por la [16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) |
 | 5 | [Local significa estar dentro de una máquina Ubuntu x86](#adr-005-local-significa-estar-dentro-de-una-máquina-ubuntu-x86) | Aceptada |
-| 6 | [Un solo proveedor de Vagrant: libvirt](#adr-006-un-solo-proveedor-de-vagrant-libvirt) | Propuesta |
-| 7 | [De dónde sale el box](#adr-007-de-dónde-sale-el-box) | En revisión |
+| 6 | [Un solo proveedor de Vagrant: libvirt](#adr-006-un-solo-proveedor-de-vagrant-libvirt) | Aceptada |
+| 7 | [De dónde sale el box](#adr-007-de-dónde-sale-el-box) | Aceptada |
 | 8 | [Memoria de las máquinas de p1](#adr-008-memoria-de-las-máquinas-de-p1) | Aceptada |
 | 9 | [Versiones fijadas en un solo sitio](#adr-009-versiones-fijadas-en-un-solo-sitio) | Aceptada |
 | 10 | [Aplicación de p3](#adr-010-aplicación-de-p3) | Aceptada |
 | 11 | [Bonus con GitLab propio](#adr-011-bonus-con-gitlab-propio) | Aceptada, con el método por decidir |
 | 12 | [La comprobación previa también arregla](#adr-012-la-comprobación-previa-también-arregla) | Aceptada |
-| 13 | [Los secretos de Azure no intervienen en la versión local](#adr-013-los-secretos-de-azure-no-intervienen-en-la-versión-local) | Aceptada |
+| 13 | [Los secretos de Azure no intervienen en la versión local](#adr-013-los-secretos-de-azure-no-intervienen-en-la-versión-local) | Sustituida por la [16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) |
 | 14 | [Diagramas con LikeC4](#adr-014-diagramas-con-likec4) | Aceptada |
 | 15 | [La documentación de arquitectura sigue arc42](#adr-015-la-documentación-de-arquitectura-sigue-arc42) | Aceptada |
+| 16 | [Retiramos Azure y queda solo la versión local](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) | Aceptada |
+| 17 | [Nombres de las máquinas y acceso por SSH](#adr-017-nombres-de-las-máquinas-y-acceso-por-ssh) | Aceptada |
 
 ## ADR-004: Dos versiones, azure y local
 
@@ -36,6 +40,8 @@ Decisión. Mantenemos las dos. `azure` es la versión de la defensa en 42. `loca
 
 Consecuencias. Aplicamos la regla de destruir y reconstruir a las dos. La versión `local` no puede depender de nada de Azure, tampoco de sus credenciales.
 
+Estado. Sustituida por la [decisión 16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local) el 4 de diciembre de 2026, cuando caducó la suscripción de Azure.
+
 ## ADR-005: Local significa estar dentro de una máquina Ubuntu x86
 
 Contexto. "Local" puede significar muchas cosas según el ordenador. En el campus los equipos son Ubuntu sin permisos de administrador y la corrección exige una máquina virtual. Uno de nosotros usa Windows con WSL2.
@@ -47,9 +53,9 @@ Opciones consideradas:
 | El proyecto crea también la máquina virtual local | Todo automático | Cada ordenador tiene un programa de máquinas virtuales distinto. Habría que mantener un camino por programa |
 | El proyecto empieza dentro de una máquina Ubuntu x86 que ya existe | Un solo camino. Lo que se ejecuta es igual que en `azure` | Crear esa máquina queda en manos de quien use el proyecto |
 
-Decisión. La segunda. La versión `local` da por hecho que se está dentro de una máquina Ubuntu x86 con virtualización anidada. A partir de ahí comprueba, arregla y despliega. La versión `azure` es lo mismo más un paso previo: crear la instancia y entrar en ella.
+Decisión. La segunda. La versión `local` da por hecho que se está dentro de una máquina Ubuntu x86 con virtualización anidada. A partir de ahí comprueba, arregla y despliega.
 
-Consecuencias. Defendemos las dos versiones igual porque son iguales de la máquina hacia dentro. Tenemos que documentar cómo crear la máquina en los casos habituales (campus, WSL2) y comprobar que el programa de máquinas virtuales del campus permite virtualización anidada.
+Consecuencias. Tenemos que documentar cómo crear la máquina en los casos habituales (campus, WSL2) y comprobar que el programa de máquinas virtuales del campus permite virtualización anidada. Desde la [decisión 16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local), esa comprobación decide si podemos hacer la defensa.
 
 ## ADR-006: Un solo proveedor de Vagrant, libvirt
 
@@ -62,9 +68,13 @@ Opciones consideradas:
 | Solo libvirt | Un solo camino. Dentro de la máquina Ubuntu controlamos qué se instala | El Vagrantfile no se parece al ejemplo del subject. Hay que saber explicar por qué |
 | libvirt y VirtualBox en el mismo Vagrantfile | Funcionaría también en un ordenador que solo tenga VirtualBox | El doble de pruebas. Con tres semanas, el segundo camino quedaría sin probar |
 
-Decisión propuesta. Solo libvirt. La versión 4.1 del subject nos lo pone más fácil: pide la dirección de cada máquina en una tarjeta de red dedicada, y con libvirt la tarjeta principal la ocupa una red de gestión propia. El subject lo permite de forma expresa: "You can use any tools you want to set up your host virtual machine as well as the provider used in Vagrant".
+Decisión. Solo libvirt. La versión 4.1 del subject nos lo pone más fácil: pide la dirección de cada máquina en una tarjeta de red dedicada, y con libvirt la tarjeta principal la ocupa una red de gestión propia. El subject lo permite de forma expresa: "You can use any tools you want to set up your host virtual machine as well as the provider used in Vagrant".
 
-Estado. Propuesta. La aceptaremos cuando los dos entendamos la diferencia entre proveedores lo bastante para defenderla.
+Lo probamos el 6 y el 7 de diciembre de 2026 en Ubuntu 22.04 dentro de WSL2, y apareció una razón más. Dentro de WSL, VirtualBox no puede funcionar desde Linux: Vagrant intenta usar el VirtualBox de Windows, y las máquinas quedarían fuera de la máquina virtual donde el subject exige el proyecto. libvirt funciona dentro de Ubuntu, sea en WSL2 o en la máquina del campus.
+
+Estado. Aceptada el 11 de diciembre de 2026.
+
+Consecuencias. En WSL, Vagrant no arranca si no se le dice el proveedor (`VAGRANT_DEFAULT_PROVIDER=libvirt`), y `virsh` no ve las máquinas de Vagrant si no se le dice la conexión (`LIBVIRT_DEFAULT_URI=qemu:///system`). Las dos variables tienen que estar exportadas. El Makefile tendrá que ponerlas él mismo, porque `make` no lee el `.bashrc` de nadie.
 
 ## ADR-007: De dónde sale el box
 
@@ -84,16 +94,16 @@ Lo que sabemos de la primera opción, comprobado el 13 de noviembre de 2026 en l
 
 | Distribución | Publica un box para libvirt en sus propios servidores |
 |---|---|
-| Rocky Linux | Sí. Hay un box de Rocky Linux 10.2 para libvirt en [dl.rockylinux.org](https://dl.rockylinux.org/pub/rocky/10/images/x86_64/). No lo hemos probado todavía |
+| Rocky Linux | Sí, en [dl.rockylinux.org](https://dl.rockylinux.org/pub/rocky/10/images/x86_64/). El 13 de noviembre vimos la 10.2. El 7 de diciembre de 2026 probamos la 10.3 con libvirt, con dos máquinas, y funciona |
 | AlmaLinux | No. Sus boxes oficiales están solo en el registro de HashiCorp |
 | Debian | No. Publica imágenes para la nube, pero ningún box |
 | Ubuntu | No. Canonical dejó de publicar boxes a partir de Ubuntu 24.04 |
 
-Decisión. Pendiente. La tercera opción queda descartada.
+Decisión. La primera opción: el box de Rocky Linux 10.3 que publica Rocky. En `box_url` va el fichero con la versión y la fecha en el nombre (`Rocky-10-Vagrant-Libvirt-10.3-20261112.0.x86_64.vagrant.libvirt.box`), no el que se llama `latest`, porque ese cambia sin avisar. Hoy la 10.3 es la última estable, así que cumplimos a la vez el subject, que pide "the latest stable version", y la decisión 9. La tercera opción queda descartada.
 
-Estado. En revisión desde el 13 de noviembre de 2026, por el cambio del subject.
+Estado. Aceptada el 11 de diciembre de 2026. Estuvo en revisión desde el 13 de noviembre de 2026, por el cambio del subject.
 
-Consecuencias. Elegir la primera opción significa que las máquinas de p1 y p2 serían Rocky Linux y no Ubuntu. La máquina base sobre la que corre todo seguiría siendo Ubuntu. En cualquiera de los dos casos fijamos la versión del box y comprobamos antes de entregar que es la última estable.
+Consecuencias. Las máquinas de p1 y p2 son Rocky Linux y no Ubuntu. La máquina base sobre la que corre todo sigue siendo Ubuntu. Antes de entregar comprobamos que la 10.3 sigue siendo la última estable.
 
 ## ADR-008: Memoria de las máquinas de p1
 
@@ -107,7 +117,7 @@ Opciones consideradas:
 | 1024 MB | Dentro de lo que admite el subject | Por debajo de lo que pide K3s. Hay que medirlo |
 | 2048 MB | Lo que pide K3s | Fuera de lo que recomienda el subject. Hay que justificarlo |
 
-Decisión. Empezamos con 1024 MB y una versión fijada de K3s. Tienen que cumplirse las dos cosas: respetar el subject y que el clúster no se caiga. Si con 1024 MB no arranca de forma estable, subimos lo mínimo necesario y explicamos en la defensa que el motivo son los recursos.
+Decisión. La máquina en modo server empieza con 1024 MB, y la que va en modo agent con 512 MB, el mínimo del subject, porque K3s pide mucho menos al agent. Las dos con 1 CPU y una versión fijada de K3s. Tienen que cumplirse las dos cosas: respetar el subject y que el clúster no se caiga. Si alguna no arranca de forma estable, subimos lo mínimo necesario y explicamos en la defensa que el motivo son los recursos. Lo concretamos el 11 de diciembre de 2026; antes era 1024 MB para las dos.
 
 Consecuencias. Anotamos el resultado de la prueba en el diario, con las cifras medidas.
 
@@ -130,7 +140,7 @@ Opciones consideradas:
 | La de Wil | Ningún trabajo. Los evaluadores la conocen | Puede desaparecer. No funciona en ARM |
 | Una propia | Se aprende a construir, publicar y mantener imágenes | Más trabajo en un plazo corto |
 
-Decisión. Empezamos con la de Wil. Nuestras dos versiones son x86, donde funciona. Si nos sobra tiempo la sustituimos por una propia.
+Decisión. Empezamos con la de Wil. Nuestra máquina base es x86, donde funciona. Si nos sobra tiempo la sustituimos por una propia.
 
 Consecuencias. La dependencia de un tercero queda anotada como riesgo.
 
@@ -148,11 +158,11 @@ Opciones consideradas:
 
 Decisión. Hacemos el bonus. Elegiremos el método cuando p3 funcione, con un límite de días. La tercera opción la descartamos.
 
-Consecuencias. Probamos el bonus en un ordenador aparte de 16 GB, para separar entornos y comprobar que funciona de verdad. En `azure` hará falta una instancia con más memoria que la actual. El ejemplo de estructura de la versión 4.1 ya no incluye un Vagrantfile en `bonus`, así que lo planteamos como p3: sobre K3d, sin máquinas de Vagrant.
+Consecuencias. Probamos el bonus en un ordenador aparte de 16 GB, para separar entornos y comprobar que funciona de verdad. Para la defensa necesitamos saber cuánta memoria tienen los ordenadores del campus. El ejemplo de estructura de la versión 4.1 ya no incluye un Vagrantfile en `bonus`, así que lo planteamos como p3: sobre K3d, sin máquinas de Vagrant.
 
 ## ADR-012: La comprobación previa también arregla
 
-Contexto. Antes de desplegar conviene saber si la máquina cumple los requisitos. La versión `azure` ya tiene una comprobación de nuestro ordenador. La versión `local` no tiene ninguna.
+Contexto. Antes de desplegar conviene saber si la máquina cumple los requisitos. El Makefile comprobaba nuestro ordenador antes de conectarse a Azure, pero dentro de la máquina donde se despliega no comprueba nada.
 
 Opciones consideradas:
 
@@ -161,9 +171,9 @@ Opciones consideradas:
 | Solo avisar | No toca la máquina de nadie | Quien lo use tiene que instalar a mano lo que falte |
 | Avisar y arreglar | Un solo comando deja la máquina lista | Cambia la máquina y pide permisos de administrador |
 
-Decisión. Avisar y arreglar, sobre todo en `local`. El comando muestra primero qué falta y qué va a cambiar, y después lo instala. Usa las mismas instrucciones de Ansible que ya preparan la instancia de Azure.
+Decisión. Avisar y arreglar. El comando muestra primero qué falta y qué va a cambiar, y después lo instala. Usa las instrucciones de Ansible que preparaban la instancia de Azure.
 
-Consecuencias. Hay una sola lista de requisitos para las dos versiones. Los roles de Ansible tienen que dejar de dar por hecho que la máquina es la de Azure.
+Consecuencias. Hay una sola lista de requisitos, la de los roles de Ansible. Esos roles tienen que dejar de dar por hecho que la máquina es la de Azure.
 
 ## ADR-013: Los secretos de Azure no intervienen en la versión local
 
@@ -172,6 +182,8 @@ Contexto. El vault cifrado de Ansible guarda credenciales de Azure y se carga pa
 Decisión. El vault se carga solo cuando el destino es la instancia de Azure.
 
 Consecuencias. Cualquier otra persona puede ejecutar la versión `local` sin que le pasemos ningún secreto. Pendiente de implementar.
+
+Estado. Sustituida por la [decisión 16](#adr-016-retiramos-azure-y-queda-solo-la-versión-local). Sin Azure, el vault no hace falta en ningún caso. Mientras siga en el repositorio, está anotado como deuda D2.
 
 ## ADR-014: Diagramas con LikeC4
 
@@ -196,3 +208,46 @@ Contexto. El repositorio ya tenía documentos de arquitectura y de decisiones. N
 Decisión. Plantilla arc42 con un fichero por sección en `docs/arc42`, y diagramas del modelo C4 en sus cuatro niveles. La escribimos en una rama aparte, `docs/arc42`, para revisarla entre los dos antes de unirla a `main`.
 
 Consecuencias. Mantenemos de momento los documentos anteriores. Trasladaremos aquí las decisiones 1 a 3 cuando aceptemos la rama.
+
+## ADR-016: Retiramos Azure y queda solo la versión local
+
+Contexto. El 4 de diciembre de 2026 caducó nuestra suscripción de estudiante de Azure. Sin ella no podemos crear la instancia, y la versión `azure` deja de funcionar. Lo teníamos anotado como riesgo R10, con la versión `local` como reserva.
+
+Opciones consideradas:
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Renovar la suscripción de estudiante | Todo vuelve a funcionar como estaba | Microsoft solo la renueva al cumplirse el año y si seguimos acreditados como estudiantes. El crédito anterior no vuelve |
+| Pagar Azure por uso | Funciona en el momento | Cuesta dinero y mantiene una dependencia que el RNCP no tendrá cuando lo revise |
+| Quedarnos solo con `local` | Ya estaba prevista. No cuesta nada. Es la versión que tiene que durar | La defensa depende de la máquina virtual del campus. El que de los dos usa un Mac no puede probar p1 y p2 en su ordenador |
+
+Decisión. Nos quedamos solo con `local`.
+
+Consecuencias.
+
+- Las decisiones 1, 3, 4 y 13 quedan sustituidas.
+- El riesgo R6, la virtualización anidada en el campus, pasa a ser el más serio. Hay que comprobarlo antes que nada.
+- Terraform, el vault y los pasos remotos del Makefile se quedan sin uso. Están anotados como deuda (D2, D3 y D4) hasta que decidamos si los borramos.
+- Los documentos anteriores a este siguen hablando de Azure (deuda D9).
+- Falta decidir dónde prueba p1 y p2 el que de los dos usa un Mac (riesgo R14).
+
+## ADR-017: Nombres de las máquinas y acceso por SSH
+
+Contexto. El subject pide que las máquinas se llamen como el login de alguien del equipo, con una S detrás en la primera y SW en la segunda. También pide "Be able to connect with SSH on both machines with no password". Esa frase se puede leer de dos maneras, y en un documento anterior la habíamos leído como SSH entre las máquinas.
+
+Opciones consideradas para el SSH:
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Desde nuestra máquina Ubuntu a cada máquina, con `vagrant ssh` | Es lo que comprueba la evaluación. Vagrant ya lo hace: genera una clave nueva para cada máquina y la guarda fuera del repositorio | Hay que saber explicar cómo lo consigue Vagrant |
+| Además, de una máquina a la otra | Cubre la otra lectura | Habría que repartir claves entre las máquinas: más código y un secreto más que proteger. La frase dice "on both machines", no "between" |
+
+Decisión. Usamos el login `cbustama`, así que las máquinas se llaman `cbustamaS` y `cbustamaSW`, igual en `config.vm.define` y en el hostname. El SSH sin contraseña es desde la máquina base a cada máquina, con `vagrant ssh <nombre>`, sin nada añadido.
+
+Estado. Aceptada el 11 de diciembre de 2026.
+
+Consecuencias.
+
+- La máquina de p2 también se llama `cbustamaS`.
+- Las claves privadas quedan en `.vagrant/`, que no va al repositorio.
+- Corregimos [arquitectura.md](../arquitectura.md), que decía "SSH sin contraseña entre máquinas".

@@ -41,9 +41,10 @@ bonus/           # opcional, solo se evalúa si p1+p2+p3 están impecables
 ### p1 — K3s y Vagrant
 
 - 2 VMs: `<login>S` (control-plane, K3s server) y `<login>SW` (K3s agent).
-- IPs fijas en la interfaz primaria: `192.168.56.110` (S) y `192.168.56.111`
-  (SW).
-- SSH sin contraseña entre máquinas.
+- IPs fijas en una interfaz dedicada (subject 4.1): `192.168.56.110` (S) y
+  `192.168.56.111` (SW).
+- SSH sin contraseña desde la máquina base a cada VM, con `vagrant ssh`
+  (ADR-017 del arc42).
 - Recursos mínimos: 1 CPU, 512–1024 MB RAM.
 - Requiere `kubectl` instalado en las VMs.
 

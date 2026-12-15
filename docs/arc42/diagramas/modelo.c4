@@ -20,12 +20,6 @@ model {
 
   // ───────────── Sistemas externos ─────────────
 
-  azure = externo 'Azure' {
-    technology 'Microsoft'
-    description 'Nube de Microsoft. Solo la usa la versión azure.'
-    icon tech:azure
-  }
-
   github = externo 'GitHub' {
     technology 'Repositorios Git'
     description 'Guarda el repositorio del proyecto y el repositorio público que lee Argo CD en p3.'
@@ -52,18 +46,14 @@ model {
 
     // ── Puesto de mando: lo que lanza y prepara todo ──
     mando = parte 'Puesto de mando' {
-      technology 'Make, Terraform, Ansible, Vagrant'
-      description 'Un solo punto de entrada para las dos versiones: azure y local.'
+      technology 'Make, Ansible, Vagrant'
+      description 'Un solo punto de entrada. Prepara la máquina base y levanta cada parte.'
       icon tech:gnu
 
       make = pieza 'Makefile' {
         technology 'GNU Make'
-        description 'Punto de entrada. Elige versión (azure o local) y encadena los pasos.'
+        description 'Punto de entrada. Encadena los pasos en orden.'
         icon tech:gnu
-      }
-      terraform = pieza 'Terraform' {
-        description 'Crea la instancia en Azure. No interviene en la versión local.'
-        icon tech:terraform
       }
       ansible = pieza 'Ansible' {
         description 'Comprueba qué le falta a la máquina y lo instala.'
@@ -295,14 +285,12 @@ model {
   // ───────────── Relaciones ─────────────
 
   // Personas
-  equipo -> iot.mando.make 'lanzamos make azure o make local'
+  equipo -> iot.mando.make 'lanzamos make'
   jurado -> github 'lee la documentación'
 
   // Puesto de mando
-  iot.mando.make -> iot.mando.terraform 'solo en azure: crea la instancia'
   iot.mando.make -> iot.mando.ansible 'comprueba y arregla la máquina'
   iot.mando.make -> iot.mando.vagrant 'levanta las máquinas'
-  iot.mando.terraform -> azure 'crea red, reglas de acceso e instancia'
   iot.mando.ansible -> descargas 'instala lo que falta'
   iot.mando.vagrant -> descargas 'baja el box'
   iot.mando.vagrant -> iot.p1 'crea dos máquinas'
