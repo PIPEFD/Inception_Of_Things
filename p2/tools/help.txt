@@ -1,0 +1,50 @@
+p2: K3s con tres apps detrás de un Ingress (Traefik)
+
+Uso: make <regla>
+
+  host
+    setup     instala y configura lo necesario; se puede repetir
+    check     comprueba el host sin cambiar nada
+
+  código
+    lint      revisa el Vagrantfile, los scripts, los YAML y los permisos
+    fmt       formatea el Vagrantfile con RuboCop
+
+  clúster
+    up        hace setup, arranca la VM y despliega las apps de confs/
+    verify    comprueba app1.com, app2.com, la app por defecto y las 3 réplicas de app2
+    status    estado de la VM
+    stop      apaga la VM sin borrarla
+    down      borra la VM
+    re        down, up y verify: reconstruye desde cero
+
+  ayuda
+    help      esta ayuda
+
+Chuleta para cuando algo se atasca
+(los nombres de las VMs salen en: make status)
+
+  vagrant
+    vagrant ssh <vm>                       entrar en una VM
+    vagrant ssh <vm> -c '<orden>'          ejecutar una orden sin entrar
+    vagrant provision <vm>                 relanzar su script de instalación
+    vagrant destroy -f <vm>                borrar una sola VM; mejor: make re
+    vagrant global-status --prune          todas las VMs de Vagrant del host
+
+  virsh (libvirt, lo que hay debajo de Vagrant)
+    virsh list --all                       VMs que existen y su estado
+    virsh destroy p2_<vm>                  apagar a la fuerza una VM colgada
+    virsh undefine p2_<vm>                 borrar una VM que Vagrant ya no ve
+    virsh net-list --all                   redes de libvirt
+
+  dentro de la VM
+    kubectl get all,ingress -n 42          apps, pods, Services e Ingress
+    kubectl describe ingress -n 42         reglas del Ingress y a qué Service van
+    sudo journalctl -u k3s -f              logs de K3s
+
+  desde el host
+    curl -H 'Host: app1.com' 192.168.56.110        una app por su Host
+    socat TCP-LISTEN:8081,fork,reuseaddr TCP:192.168.56.110:80
+                                           túnel para el navegador de Windows:
+                                           http://app1.com:8081 (con app1.com en hosts)
+

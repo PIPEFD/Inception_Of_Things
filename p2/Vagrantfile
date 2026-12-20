@@ -1,0 +1,28 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+ENV["VAGRANT_DEFAULT_PROVIDER"] ||= "libvirt"
+
+SERVER_IP = "192.168.56.110"
+K3S_VERSION = "v1.37.3+k3s1"
+CONFS_DIR = "/tmp/confs"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "rocky10"
+  config.vm.box_url = "https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-Vagrant-Libvirt-10.3-20261112.0.x86_64.vagrant.libvirt.box"
+
+  config.vm.define "cbustamaS" do |server|
+    server.vm.hostname = "cbustamaS"
+    server.vm.network "private_network", ip: SERVER_IP
+    server.vm.provider :libvirt do |lv|
+      lv.memory = 2048
+      lv.cpus = 1
+    end
+    server.vm.provision "file", source: File.join(__dir__, "confs"),
+                                destination: CONFS_DIR, run: "once"
+    server.vm.provision "shell", path: "scripts/server.sh", run: "once",
+                                 env: { "NODE_IP" => SERVER_IP,
+                                        "K3S_VERSION" => K3S_VERSION,
+                                        "CONFS_DIR" => CONFS_DIR }
+  end
+end
