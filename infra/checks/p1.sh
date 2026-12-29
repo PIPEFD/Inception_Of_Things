@@ -23,7 +23,11 @@ set -uo pipefail
 # Valores del subject (p1): no son configuración, son el enunciado.
 SERVER_IP=192.168.56.110
 WORKER_IP=192.168.56.111
+SUBJECT_NET=192.168.56       # la /24 de esas dos IPs
 MAX_MEM_KB=1048576          # 1024 MB
+# kubectl con ruta completa: el secure_path de sudo en Rocky no incluye
+# /usr/local/bin, que es donde lo deja el instalador de K3s.
+KUBECTL=/usr/local/bin/kubectl
 
 DIR="$REMOTE/p1"
 fails=0
@@ -63,8 +67,10 @@ else
 fi
 
 box=$(host "awk -F'\"' '/^ *BOX *=|config.vm.box *=/{print \$2; exit}' Vagrantfile")
-if host 'vagrant box list' | grep -q "^${box} .*libvirt"; then
-  pass "box '$box' instalada para libvirt"
+# Vale cualquier provider (libvirt en Lima, virtualbox en el campus):
+# se dice cuál, pero no se exige uno.
+if boxline=$(host 'vagrant box list' | grep "^${box} "); then
+  pass "box '$box' instalada ($(sed 's/^[^(]*(\([^,]*\),.*/\1/' <<<"$boxline" | head -n1))"
 else
   fail "box '$box' no está instalada en el host (¿make box? ¿nombre correcto?)"
 fi
@@ -87,43 +93,61 @@ stop_if_failed
 
 # Una sola sesión por máquina: vagrant ssh tarda ~2 s cada vez. Entrar con
 # vagrant ssh ya demuestra que hay SSH sin contraseña (lo pide el subject).
-probe() {
-  host "vagrant ssh $1 -c '
-    echo hostname=\$(hostname)
-    echo eth1=\$(ip -4 -o addr show eth1 2>/dev/null | awk \"{print \\\$4}\" | cut -d/ -f1)
-    echo cpus=\$(nproc)
-    echo mem_kb=\$(awk \"/MemTotal/{print \\\$2}\" /proc/meminfo)
-    echo ping=\$(ping -c1 -W2 $2 >/dev/null 2>&1 && echo ok || echo ko)
-  '"
+# El script va por stdin para no pelear con tres niveles de comillas.
+#
+# La red del subject se busca por la IP, no por el nombre de la interfaz:
+# Debian la llama eth1 y Rocky enp3s0 (y VirtualBox enp0s8). El contrato
+# (docs/contrato.md) dice qué IP debe haber, no cómo se llama la tarjeta.
+probe() {  # máquina  ip_del_otro
+  $HOST_SSH "cd '$DIR' && vagrant ssh $1 -c 'bash -s'" 2>&1 <<EOF
+echo hostname=\$(hostname)
+echo priv=\$(ip -4 -o addr show | awk '\$4 ~ /^$SUBJECT_NET\\./ {sub(/\\/.*/, "", \$4); print \$2, \$4; exit}')
+echo cpus=\$(nproc)
+echo mem_kb=\$(awk '/MemTotal/{print \$2}' /proc/meminfo)
+echo ping=\$(ping -c1 -W2 $2 >/dev/null 2>&1 && echo ok || echo ko)
+EOF
 }
 
-check_machine() {  # nombre  ip_esperada  ip_del_otro
+check_machine() {  # nombre  ip_esperada  ip_del_otro  variable_donde_guardar_la_interfaz
   local m=$1 ip=$2 other=$3 out
   if ! out=$(probe "$m" "$other"); then
     fail "$m: no se puede entrar con vagrant ssh"; info "$out"; return
   fi
-  local hn eth1 cpus mem ping
+  local hn priv pif pip cpus mem ping
   hn=$(sed -n 's/^hostname=//p' <<<"$out")
-  eth1=$(sed -n 's/^eth1=//p' <<<"$out")
+  priv=$(sed -n 's/^priv=//p' <<<"$out")
+  pif=${priv%% *}; pip=${priv#* }
   cpus=$(sed -n 's/^cpus=//p' <<<"$out")
   mem=$(sed -n 's/^mem_kb=//p' <<<"$out")
   ping=$(sed -n 's/^ping=//p' <<<"$out")
+  printf -v "$4" '%s' "$pif"
 
   pass "$m: SSH sin contraseña"
   [ "$hn" = "$m" ]   && pass "$m: hostname $hn"        || fail "$m: hostname '$hn', se esperaba '$m'"
-  [ "$eth1" = "$ip" ] && pass "$m: eth1 = $eth1"        || fail "$m: eth1 = '${eth1:-sin IP}', se esperaba $ip"
+  if [ "$pip" = "$ip" ]; then
+    pass "$m: $ip en $pif"
+  else
+    fail "$m: ninguna interfaz tiene $ip (en $SUBJECT_NET.0/24 hay: '${priv:-nada}')"
+  fi
   [ "$cpus" = 1 ]    && pass "$m: 1 CPU"                || fail "$m: $cpus CPU, el subject pide 1"
   [ "${mem:-0}" -le "$MAX_MEM_KB" ] && pass "$m: memoria $((mem / 1024)) MB (≤ 1024)" \
                                     || fail "$m: memoria $((mem / 1024)) MB, el subject pide 512 o 1024"
-  [ "$ping" = ok ]   && pass "$m: llega a $other por eth1" || fail "$m: no llega a $other"
+  [ "$ping" = ok ]   && pass "$m: llega a $other por la red privada" || fail "$m: no llega a $other"
 }
 
-check_machine "$server" "$SERVER_IP" "$WORKER_IP"
-check_machine "$worker" "$WORKER_IP" "$SERVER_IP"
+server_if="" worker_if=""
+check_machine "$server" "$SERVER_IP" "$WORKER_IP" server_if
+check_machine "$worker" "$WORKER_IP" "$SERVER_IP" worker_if
 stop_if_failed
 
 # ── 3. K3s ──────────────────────────────────────────────────────────
 step "3. K3s (cuando existan scripts/)"
+
+# Una sesión por máquina: servicio, kubectl y por dónde sale el túnel de
+# flannel. Se mira el túnel DESPUÉS de esperar a los nodos: justo tras un
+# 'make p1' que solo arranca las VMs, flannel.1 tarda unos segundos en
+# aparecer y el check daría un falso negativo (visto el 2026-12-29).
+vxdev='ip -d link show flannel.1 2>/dev/null | grep -o " dev [^ ]*" | head -n1 | cut -d" " -f3'
 
 out=$(host "vagrant ssh $server -c 'sudo systemctl is-active k3s; command -v kubectl'")
 grep -qx active <<<"$out" && pass "$server: k3s (server) activo" || fail "$server: el servicio k3s no está activo"
@@ -132,7 +156,17 @@ grep -q kubectl <<<"$out"   && pass "$server: kubectl instalado"  || fail "$serv
 out=$(host "vagrant ssh $worker -c 'sudo systemctl is-active k3s-agent'")
 grep -qx active <<<"$out" && pass "$worker: k3s-agent activo" || fail "$worker: el servicio k3s-agent no está activo"
 
-nodes=$(host "vagrant ssh $server -c 'sudo kubectl get nodes -o wide --no-headers'")
+# Esperar con límite a que los dos nodos estén Ready (NODE_WAIT segundos).
+NODE_WAIT=${NODE_WAIT:-90}
+nodes=$($HOST_SSH "cd '$DIR' && vagrant ssh $server -c 'sudo bash -s'" 2>&1 <<EOF
+for i in \$(seq 1 $((NODE_WAIT / 5))); do
+  out=\$($KUBECTL get nodes -o wide --no-headers 2>/dev/null)
+  [ "\$(grep -c ' Ready ' <<<"\$out")" -ge 2 ] && break
+  sleep 5
+done
+echo "\$out"
+EOF
+)
 for pair in "$server:$SERVER_IP" "$worker:$WORKER_IP"; do
   n=${pair%%:*} ip=${pair#*:}
   line=$(awk -v n="$n" 'tolower($1)==tolower(n)' <<<"$nodes")
@@ -140,9 +174,19 @@ for pair in "$server:$SERVER_IP" "$worker:$WORKER_IP"; do
     fail "nodo $n no aparece en kubectl get nodes"
   else
     st=$(awk '{print $2}' <<<"$line"); nip=$(awk '{print $6}' <<<"$line")
-    [ "$st" = Ready ]  && pass "nodo $n Ready"        || fail "nodo $n está $st"
-    [ "$nip" = "$ip" ] && pass "nodo $n anuncia $nip" || fail "nodo $n anuncia $nip, se esperaba $ip (¿--node-ip / --flannel-iface=eth1?)"
+    [ "$st" = Ready ]  && pass "nodo $n Ready"        || fail "nodo $n está $st tras ${NODE_WAIT}s"
+    [ "$nip" = "$ip" ] && pass "nodo $n anuncia $nip" || fail "nodo $n anuncia $nip, se esperaba $ip (¿node-ip?)"
   fi
+done
+
+# El túnel debe ir por la interfaz de la red privada: si va por la de
+# gestión, los nodos salen Ready pero los pods de nodos distintos no se
+# ven (es el fallo que evita flannel-iface).
+for trio in "$server:$server_if" "$worker:$worker_if"; do
+  IFS=: read -r m want <<<"$trio"
+  got=$(host "vagrant ssh $m -c '$vxdev'" | tr -d '\r' | tail -n1)
+  [ -n "$got" ] && [ "$got" = "$want" ] && pass "$m: el túnel de flannel sale por $got (red privada)" \
+                                        || fail "$m: el túnel de flannel sale por '${got:-ninguna}', se esperaba $want (¿flannel-iface?)"
 done
 
 # Nodos Ready no basta: el 2026-12-15 los dos nodos estaban Ready y ningún
@@ -158,6 +202,7 @@ done
 # un cluster a medio arrancar. Sin Jobs (traefik desactivado) no se espera.
 POD_WAIT=${POD_WAIT:-180}
 pods=$($HOST_SSH "cd '$DIR' && vagrant ssh $server -c 'sudo bash -s'" 2>&1 <<EOF
+export PATH=/usr/local/bin:\$PATH
 for i in \$(seq 1 $((POD_WAIT / 5))); do
   jobs=\$(kubectl get jobs -n kube-system -o jsonpath='{range .items[*]}{.metadata.name}={.status.succeeded}{"\\n"}{end}' 2>/dev/null | grep -v '=1\$')
   out=\$(kubectl get pods -n kube-system --no-headers 2>/dev/null)

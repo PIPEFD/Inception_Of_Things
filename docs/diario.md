@@ -462,3 +462,89 @@ con `-C -`. Si la suma SHA512 final no coincide, la imagen se borra para no
 reanudar sobre algo corrupto. Probado con la imagen cortada que había quedado
 en caché: reanudó de 325,6 a 337,1 MB, pasó la suma, box en 71 s, y después
 `make p1 && make p1-check` en verde (8 pods) en 106 s.
+
+---
+
+## 2026-12-29 · Rocky 10 arm64 en Lima: arranca, pero con cuatro trampas
+
+**Contexto.** Para tener p2 en dos distribuciones (Debian 13 y Rocky 10, la
+de Cristian) sobre la misma Lima, probamos la box oficial de Rocky para arm64
+(`Rocky-10-Vagrant-Libvirt-10.3-20261112.0.aarch64`, 387 MB, SHA256
+verificado). Prueba hecha fuera del repo, con la IP 192.168.56.150 para no
+chocar con p1.
+
+**Hallazgos.**
+
+1. **Tal cual no arranca:** `ACPI requires UEFI on this architecture`. Su
+   Vagrantfile interno solo dice `driver = "kvm"`, y vagrant-libvirt usa
+   opciones de PC x86 (`pae`, vídeo `cirrus`, ratón `ps2`). Arranca en 59 s
+   con los mismos ajustes que nuestra box Debian (ADR-018): `machine_arch
+   aarch64`, `machine_type virt`, `loader AAVMF`, sin vídeo, `inputs []`,
+   `features []`.
+2. **La IP fija no se aplica, sin ningún error.** El Vagrant de Debian
+   (2.3.8) configura la red de las distribuciones Red Hat escribiendo
+   `/etc/sysconfig/network-scripts/ifcfg-*`, y Rocky 10 ya no tiene esa
+   carpeta, solo NetworkManager. Resultado: `enp3s0` con 192.168.56.30 por
+   DHCP y una segunda ruta por defecto. En p2 rompería el requisito de la
+   .110. Se arregla en el script con `nmcli con mod <conexión>
+   ipv4.method manual ipv4.addresses <ip>/24 ipv4.never-default yes`.
+3. **Las interfaces se llaman `enp2s0` y `enp3s0`, no `eth0`/`eth1`.** La
+   detección por IP del script de Cristian lo resuelve; `eth1` escrito a
+   mano no.
+4. **`sudo` no ve `/usr/local/bin`** (`secure_path` de Rocky): `sudo k3s`
+   da "command not found". Hay que usar la ruta completa, como hace
+   Cristian (`/usr/local/bin/kubectl`).
+
+**Memoria.** Con 1024 MB, K3s instala pero la API no llega a responder
+(`TLS handshake timeout`, 701/947 MB usados). Con 2048 MB: nodo `Ready` en
+118 s desde cero, 1114 MB usados. Debian con p1 funciona con 1024: Rocky
+pesa más.
+
+**SELinux.** Sigue en Enforcing. El instalador de K3s añade solo
+`container-selinux` (Rocky) y `k3s-selinux` (de Rancher, paquete **el9**
+sobre Rocky 10). Los procesos corren como `container_runtime_t` y no hubo
+ningún AVC denied.
+
+**Sin probar todavía.** Los manifiestos de p2 sobre Rocky, y el Ingress
+desde fuera de la VM con firewalld activo (puerto 80).
+
+**Estado.** VM de prueba borrada. La box `rocky10/arm64` queda instalada en
+el host para cuando se adapte p2.
+
+---
+
+## 2026-12-29 · Los checks dependían de Debian, y un check nuevo dio un falso negativo
+
+**Contexto.** Hay dos p1 (el mío sobre Debian, el de Cristian sobre Rocky) y
+el que se entrega se ejecutará en un ordenador del campus: x86_64, Ubuntu
+22.04, VirtualBox 7.0.18, sin Vagrant, sin sudo, 15 GB en `goinfre` y 50 GB
+en `sgoinfre`. Para que las dos versiones se puedan comparar con la misma
+prueba escribimos `docs/contrato.md`, y al revisar los checks vimos que el
+acoplamiento estaba también en ellos.
+
+**Problema.** `make p1-check` exigía la IP en `eth1`, y `make p1-topology`
+decidía qué interfaz era "gestión" y cuál "subject" por el nombre. En Rocky
+(`enp3s0`) o en VirtualBox (`enp0s8`) habrían fallado con el cluster bien.
+Además, los dos usaban `sudo kubectl`, que en Rocky da "command not found"
+porque el `secure_path` de sudo no incluye `/usr/local/bin`. El check de la
+box exigía libvirt.
+
+**Solución.**
+- La red del subject se busca por la IP (192.168.56.0/24, valor del
+  enunciado), y la de gestión por la ruta por defecto.
+- `kubectl` va con la ruta completa.
+- La box vale para cualquier provider; el check dice cuál es.
+- Check nuevo en `p1-check`: el túnel VXLAN de flannel sale por la interfaz
+  privada. Hasta ahora solo lo miraba `p1-topology`, y es justo lo que
+  arregla `flannel-iface`.
+
+**Falso negativo.** El check del túnel, ejecutado nada más arrancar las VMs,
+falló: en el agente aún no existía `flannel.1` y el server seguía
+`NotReady`. A los 45 s todo estaba bien. Era la misma carrera que tuvimos
+con los pods: un check que mira una sola vez justo después del arranque
+miente. Ahora espera con límite (`NODE_WAIT`, 90 s por defecto) a que los
+dos nodos estén `Ready`, y mira el túnel después. Probado con
+`vagrant reload` y el check justo detrás: verde a la primera, 8 s.
+
+**Estado.** `p1-check` y `p1-topology` en verde con mi p1 (Debian, Lima). Sin
+probar con Rocky ni con VirtualBox.

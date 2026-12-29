@@ -10,13 +10,20 @@
 #   $OUT_MD     Markdown con un diagrama Mermaid (GitHub lo dibuja) y tablas
 #   $OUT_HTML   la misma figura en una página para abrir en el navegador
 #
-# Además comprueba lo que dibuja (túnel por eth1, IP del nodo = eth1, rutas
-# hacia los pods del otro nodo) y sale con 1 si algo no cuadra: un mapa que
+# Además comprueba lo que dibuja (túnel por la red privada, IP del nodo =
+# IP privada, rutas hacia los pods del otro nodo) y sale con 1 si algo no cuadra: un mapa que
 # no avisa de lo que está mal sería solo un dibujo.
 #
 # Se ejecuta en el CLIENTE; entra al host por SSH y no modifica nada.
 # Variables (las pone el Makefile): HOST_SSH, REMOTE, OUT_MD, OUT_HTML.
 # Compatible con bash 3.2 y el awk de macOS.
+#
+# Los papeles de las interfaces se deciden por lo que tienen, no por cómo
+# se llaman (eth1 en Debian, enp3s0 en Rocky, enp0s8 en VirtualBox):
+#   red del subject   la que tiene una IP de SUBJECT_NET (valor del enunciado)
+#   gestión           la de la ruta por defecto
+
+SUBJECT_NET=192.168.56
 
 set -uo pipefail
 
@@ -58,6 +65,7 @@ done
 set -- $vms
 [ $# -gt 0 ] || exit 0
 vagrant ssh "$1" -c 'sudo bash -s' 2>/dev/null <<'K'
+export PATH=/usr/local/bin:$PATH
 kubectl get nodes -o jsonpath='{range .items[*]}node {.metadata.name} {.status.addresses[?(@.type=="InternalIP")].address} {.spec.podCIDR} cp={.metadata.labels.node-role\.kubernetes\.io/control-plane}{"\n"}{end}'
 kubectl get pods -A -o jsonpath='{range .items[*]}pod {.metadata.namespace} {.metadata.name} {.spec.nodeName} ip={.status.podIP} {.status.phase} hn={.spec.hostNetwork}{"\n"}{end}'
 kubectl get svc -A -o jsonpath='{range .items[*]}svc {.metadata.namespace} {.metadata.name} {.spec.type} {.spec.clusterIP} ports={range .spec.ports[*]}{.port}/{.protocol},{end} lb={range .status.loadBalancer.ingress[*]}{.ip},{end}{"\n"}{end}'
@@ -73,7 +81,7 @@ fi
 # ── 2. Generar ──────────────────────────────────────────────────────
 # awk lee los datos y escribe tres bloques separados por marcas:
 # el diagrama Mermaid, las tablas y las comprobaciones.
-gen=$(awk -v fecha="$(date '+%Y-%m-%d %H:%M')" '
+gen=$(awk -v subj="$SUBJECT_NET" -v fecha="$(date '+%Y-%m-%d %H:%M')" '
 function short(n,   k, parts, out, i) {   # coredns-77ccd57875-hddf8 -> coredns
   k = split(n, parts, "-")
   if (k > 1 && length(parts[k]) == 5) k--
@@ -101,6 +109,10 @@ $1=="svc"      { ns_++; sns[ns_]=$2; sname[ns_]=$3; stype[ns_]=$4; sip[ns_]=$5
                  l=substr($7,4); sub(/,$/,"",l); slb[ns_]=l }
 
 END {
+  # papel de cada interfaz, por su IP y por la ruta por defecto
+  for (v = 1; v <= nv; v++) for (i = 1; i <= nif[v]; i++)
+    if (net24(ip_of(a[v,ifs[v,i]])) == subj && priv[v] == "") priv[v] = ifs[v,i]
+  for (v = 1; v <= nv; v++) mgmt[v] = ddev[v]
   # ---------- diagrama ----------
   print "flowchart TB"
   print "  mac[\"Mac · cliente<br/>make · limactl\"]"
@@ -118,8 +130,8 @@ END {
     print  "      direction TB"
     for (i = 1; i <= nif[v]; i++) {
       f = ifs[v,i]; extra = ""
-      if (f == "eth0")      extra = "<br/>gestión de Vagrant"
-      if (f == "eth1")      extra = "<br/>IP del subject"
+      if (f == mgmt[v])     extra = "<br/>gestión de Vagrant"
+      if (f == priv[v])     extra = "<br/>IP del subject"
       if (f == "cni0")      extra = "<br/>puente de los pods"
       if (f == "flannel.1") extra = sprintf("<br/>VXLAN %s · MTU %s", vx_id[v], vx_mtu[v])
       printf "      V%d_%s[\"%s %s%s\"]\n", v, (f == "flannel.1" ? "fl" : f), f, a[v,f], extra
@@ -136,11 +148,11 @@ END {
     printf "    S%d[\"%s %s<br/>%s\"]\n", s, sname[s], sip[s], sports[s]
   print "  end"
 
-  print "  mac -->|\"limactl shell · SSH\"| H_eth0"
-  printf "  H_eth0 -->|\"salida por la NAT de Lima · gw %s\"| inet\n", hgw
+  printf "  mac -->|\"limactl shell · SSH\"| H_%s\n", hgwdev
+  printf "  H_" hgwdev " -->|\"salida por la NAT de Lima · gw %s\"| inet\n", hgw
   for (v = 1; v <= nv; v++) {
     for (i = 1; i <= nif[v]; i++) {
-      f = ifs[v,i]; if (f !~ /^eth/) continue
+      f = ifs[v,i]; if (f != priv[v] && f != mgmt[v]) continue
       for (n = 1; n <= nn; n++)
         if (nmask[n] == "255.255.255.0" && net24(ip_of(a[v,f])) == net24(nip[n]))
           printf "  V%d_%s --- N%d\n", v, f, n
@@ -150,12 +162,12 @@ END {
   for (v = 1; v < nv; v++) for (w = v + 1; w <= nv; w++)
     printf "  V%d_fl <-.->|\"VXLAN %s · UDP %s · por %s\"| V%d_fl\n", v, vx_id[v], vx_port[v], vx_dev[v], w
   for (s = 1; s <= ns_; s++) if (slb[s] != "")
-    for (v = 1; v <= nv; v++) if (index("," slb[s] ",", "," ip_of(a[v,"eth1"]) ","))
-      printf "  S%d -.->|\"servicelb\"| V%d_eth1\n", s, v
+    for (v = 1; v <= nv; v++) if (index("," slb[s] ",", "," ip_of(a[v,priv[v]]) ","))
+      printf "  S%d -.->|\"servicelb\"| V%d_%s\n", s, v, priv[v]
   print "  classDef subj fill:#e8f4ea,stroke:#2e7d32"
   print "  classDef pod fill:#eef3fb,stroke:#3b6fb6"
   print "  classDef svc fill:#fff6e0,stroke:#b7791f,stroke-dasharray:4 3"
-  line = ""; for (v = 1; v <= nv; v++) line = line (line ? "," : "") "V" v "_eth1"
+  line = ""; for (v = 1; v <= nv; v++) if (priv[v] != "") line = line (line ? "," : "") "V" v "_" priv[v]
   if (line) print "  class " line " subj"
   line = ""; for (p = 1; p <= np; p++) if (pphase[p] == "Running") line = line (line ? "," : "") "P" p
   if (line) print "  class " line " pod"
@@ -169,8 +181,8 @@ END {
   print "|---|---|---|---|"
   for (v = 1; v <= nv; v++) for (i = 1; i <= nif[v]; i++) {
     f = ifs[v,i]; papel = "-"
-    if (f == "eth0") papel = "gestión de Vagrant (NAT, DHCP); ruta por defecto"
-    if (f == "eth1") papel = "**red del subject**"
+    if (f == mgmt[v]) papel = "gestión de Vagrant (NAT, DHCP); ruta por defecto"
+    if (f == priv[v]) papel = "**red del subject**"
     if (f == "cni0") papel = "puente donde se enchufan los pods del nodo"
     if (f == "flannel.1") papel = sprintf("túnel VXLAN %s (UDP %s) por %s, MTU %s", vx_id[v], vx_port[v], vx_dev[v], vx_mtu[v])
     printf "| %s | `%s` | %s | %s |\n", vm[v], f, a[v,f], papel
@@ -191,11 +203,11 @@ END {
   # ---------- comprobaciones ----------
   print "@@CHECKS@@"
   for (v = 1; v <= nv; v++) {
-    nodename = tolower(vm[v]); e1 = ip_of(a[v,"eth1"])
-    ok(e1 != "", vm[v] ": eth1 tiene IP (" e1 ")")
-    ok(nodeip[nodename] == e1, vm[v] ": el nodo anuncia la IP de eth1 (" nodeip[nodename] ")")
-    ok(vx_dev[v] == "eth1" && vx_local[v] == e1, vm[v] ": el túnel VXLAN sale por eth1 (" vx_dev[v] " " vx_local[v] ")")
-    ok(ddev[v] == "eth0", vm[v] ": la salida a internet va por eth0 (gw " dgw[v] ")")
+    nodename = tolower(vm[v]); pf = priv[v]; e1 = ip_of(a[v,pf])
+    ok(e1 != "", vm[v] ": tiene IP en " subj ".0/24 (" pf " " e1 ")")
+    ok(nodeip[nodename] == e1, vm[v] ": el nodo anuncia la IP privada (" nodeip[nodename] ")")
+    ok(pf != "" && vx_dev[v] == pf && vx_local[v] == e1, vm[v] ": el túnel VXLAN sale por la red privada (" vx_dev[v] " " vx_local[v] ")")
+    ok(ddev[v] != "" && ddev[v] != pf, vm[v] ": la salida a internet va por la red de gestión, no por la privada (" ddev[v] " gw " dgw[v] ")")
     for (w = 1; w <= nv; w++) if (w != v) {
       other = nodecidr[tolower(vm[w])]; found = 0
       for (r = 1; r <= nr[v]; r++) if (rdst[v,r] == other && rdev[v,r] == "flannel.1") found = 1
@@ -218,7 +230,7 @@ cat > "$OUT_MD" <<EOF
 # Topología de p1 (estado real)
 
 > Generado por \`make p1-topology\` el $when, preguntando al host, a cada
-> VM y a Kubernetes. Las IPs de \`eth0\` y de los pods cambian en cada
+> VM y a Kubernetes. Las IPs de la red de gestión y de los pods cambian en cada
 > despliegue: regenéralo en vez de editarlo. Explicación en \`docs/red.md\`.
 
 \`\`\`mermaid
@@ -250,7 +262,7 @@ cat > "$OUT_HTML" <<EOF
 <body>
 <h1>Topología de p1</h1>
 <p>Estado real a las $when, generado por <code>make p1-topology</code>.
-Verde: la red del subject (eth1). Azul: pods. Ámbar discontinuo: Services (IPs virtuales).</p>
+Verde: la red del subject (192.168.56.0/24). Azul: pods. Ámbar discontinuo: Services (IPs virtuales).</p>
 <pre class="mermaid">
 $diagram
 </pre>

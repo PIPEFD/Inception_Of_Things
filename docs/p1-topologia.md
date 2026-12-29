@@ -1,7 +1,7 @@
 # Topología de p1 (estado real)
 
-> Generado por `make p1-topology` el 2026-12-16 14:56, preguntando al host, a cada
-> VM y a Kubernetes. Las IPs de `eth0` y de los pods cambian en cada
+> Generado por `make p1-topology` el 2026-12-29 16:58, preguntando al host, a cada
+> VM y a Kubernetes. Las IPs de la red de gestión y de los pods cambian en cada
 > despliegue: regenéralo en vez de editarlo. Explicación en `docs/red.md`.
 
 ```mermaid
@@ -20,9 +20,9 @@ flowchart TB
       V1_fl["flannel.1 10.42.0.0/32<br/>VXLAN 1 · MTU 1450"]
       V1_cni0["cni0 10.42.0.1/24<br/>puente de los pods"]
       subgraph V1P["pods · 10.42.0.0/24"]
-        P2["coredns<br/>10.42.0.2"]
-        P4["metrics-server<br/>10.42.0.4"]
-        P7["svclb-traefik<br/>10.42.0.5"]
+        P3["svclb-traefik<br/>10.42.0.9"]
+        P4["coredns<br/>10.42.0.11"]
+        P5["metrics-server<br/>10.42.0.10"]
       end
     end
     subgraph V2["dbonillaSW · worker"]
@@ -32,9 +32,9 @@ flowchart TB
       V2_fl["flannel.1 10.42.1.0/32<br/>VXLAN 1 · MTU 1450"]
       V2_cni0["cni0 10.42.1.1/24<br/>puente de los pods"]
       subgraph V2P["pods · 10.42.1.0/24"]
-        P1["local-path-provisioner<br/>10.42.1.3"]
-        P6["svclb-traefik<br/>10.42.1.5"]
-        P8["traefik<br/>10.42.1.4"]
+        P6["local-path-provisioner<br/>10.42.1.10"]
+        P7["svclb-traefik<br/>10.42.1.9"]
+        P8["traefik<br/>10.42.1.11"]
       end
     end
   end
@@ -59,21 +59,21 @@ flowchart TB
   classDef pod fill:#eef3fb,stroke:#3b6fb6
   classDef svc fill:#fff6e0,stroke:#b7791f,stroke-dasharray:4 3
   class V1_eth1,V2_eth1 subj
-  class P1,P2,P4,P6,P7,P8 pod
+  class P3,P4,P5,P6,P7,P8 pod
   class S1,S2,S3,S4 svc
 ```
 
 ## Comprobaciones
 
-- ✔ dbonillaS: eth1 tiene IP (192.168.56.110)
-- ✔ dbonillaS: el nodo anuncia la IP de eth1 (192.168.56.110)
-- ✔ dbonillaS: el túnel VXLAN sale por eth1 (eth1 192.168.56.110)
-- ✔ dbonillaS: la salida a internet va por eth0 (gw 192.168.121.1)
+- ✔ dbonillaS: tiene IP en 192.168.56.0/24 (eth1 192.168.56.110)
+- ✔ dbonillaS: el nodo anuncia la IP privada (192.168.56.110)
+- ✔ dbonillaS: el túnel VXLAN sale por la red privada (eth1 192.168.56.110)
+- ✔ dbonillaS: la salida a internet va por la red de gestión, no por la privada (eth0 gw 192.168.121.1)
 - ✔ dbonillaS: ruta a los pods de dbonillaSW (10.42.1.0/24) por flannel.1
-- ✔ dbonillaSW: eth1 tiene IP (192.168.56.111)
-- ✔ dbonillaSW: el nodo anuncia la IP de eth1 (192.168.56.111)
-- ✔ dbonillaSW: el túnel VXLAN sale por eth1 (eth1 192.168.56.111)
-- ✔ dbonillaSW: la salida a internet va por eth0 (gw 192.168.121.1)
+- ✔ dbonillaSW: tiene IP en 192.168.56.0/24 (eth1 192.168.56.111)
+- ✔ dbonillaSW: el nodo anuncia la IP privada (192.168.56.111)
+- ✔ dbonillaSW: el túnel VXLAN sale por la red privada (eth1 192.168.56.111)
+- ✔ dbonillaSW: la salida a internet va por la red de gestión, no por la privada (eth0 gw 192.168.121.1)
 - ✔ dbonillaSW: ruta a los pods de dbonillaS (10.42.0.0/24) por flannel.1
 
 ### Interfaces de cada VM
@@ -100,14 +100,14 @@ flowchart TB
 
 | Namespace | Pod | Nodo | IP | Estado |
 |---|---|---|---|---|
-| kube-system | `local-path-provisioner-957fdf8bc-k9l4l` | dbonillasw | 10.42.1.3 | Running |
-| kube-system | `coredns-77ccd57875-hddf8` | dbonillas | 10.42.0.2 | Running |
-| kube-system | `helm-install-traefik-crd-m8s9c` | dbonillasw | 10.42.1.2 | Completed |
-| kube-system | `metrics-server-648b5df564-qpdcb` | dbonillas | 10.42.0.4 | Running |
-| kube-system | `helm-install-traefik-pb2qp` | dbonillas | 10.42.0.3 | Completed |
-| kube-system | `svclb-traefik-bb2986a8-krnfb` | dbonillasw | 10.42.1.5 | Running |
-| kube-system | `svclb-traefik-bb2986a8-7qzhz` | dbonillas | 10.42.0.5 | Running |
-| kube-system | `traefik-64f55bb67d-rjkth` | dbonillasw | 10.42.1.4 | Running |
+| kube-system | `helm-install-traefik-pb2qp` | dbonillas |  | Completed |
+| kube-system | `helm-install-traefik-crd-m8s9c` | dbonillasw |  | Completed |
+| kube-system | `svclb-traefik-bb2986a8-7qzhz` | dbonillas | 10.42.0.9 | Running |
+| kube-system | `coredns-77ccd57875-hddf8` | dbonillas | 10.42.0.11 | Running |
+| kube-system | `metrics-server-648b5df564-qpdcb` | dbonillas | 10.42.0.10 | Running |
+| kube-system | `local-path-provisioner-957fdf8bc-k9l4l` | dbonillasw | 10.42.1.10 | Running |
+| kube-system | `svclb-traefik-bb2986a8-krnfb` | dbonillasw | 10.42.1.9 | Running |
+| kube-system | `traefik-64f55bb67d-rjkth` | dbonillasw | 10.42.1.11 | Running |
 
 ### Services
 
