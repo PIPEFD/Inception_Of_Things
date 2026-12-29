@@ -58,6 +58,10 @@ Detalle en `docs/arquitectura.md` y `docs/decisiones.md`.
 - Ramas cortas: `feat/`, `fix/`, `docs/`. Merge a `main` cuando el criterio de
   cierre del hito se cumple. `main` siempre defendible.
 - Commits que explican el porqué, no el qué, y referencian el issue.
+- **Sin líneas de atribución a Claude**: ni `Co-Authored-By: Claude …` en los
+  commits ni "Generated with Claude Code" en las PRs. La historia de git es
+  la prueba de la autoría del equipo. Tampoco se inventan líneas de coautor
+  para compañeros: su autoría ya la conservan los merges de sus commits.
 - Un hito solo está cerrado si su criterio se cumple **tras destruir y
   reconstruir**. "Funciona ahora mismo" no cuenta.
 - `docs/diario.md` se actualiza con cada problema resuelto: es la fuente
