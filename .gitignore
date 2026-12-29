@@ -30,3 +30,6 @@ __pycache__/
 
 # Salidas generadas (make p1-topology)
 infra/out/
+
+# Metadatos de Windows al copiar desde el navegador (WSL)
+*:Zone.Identifier
