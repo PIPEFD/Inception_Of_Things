@@ -41,8 +41,9 @@ bonus/           # opcional, solo se evalúa si p1+p2+p3 están impecables
 ### p1 — K3s y Vagrant
 
 - 2 VMs: `<login>S` (control-plane, K3s server) y `<login>SW` (K3s agent).
-- IPs fijas en la interfaz primaria: `192.168.56.110` (S) y `192.168.56.111`
-  (SW).
+- IPs fijas en `eth1`: `192.168.56.110` (S) y `192.168.56.111` (SW). `eth0`
+  es la red de gestión de Vagrant. Interfaces, Flannel y DNS en
+  `docs/red.md`.
 - SSH sin contraseña entre máquinas.
 - Recursos mínimos: 1 CPU, 512–1024 MB RAM.
 - Requiere `kubectl` instalado en las VMs.

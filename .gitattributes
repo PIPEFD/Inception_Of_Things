@@ -1,0 +1,16 @@
+# Todo lo que se ejecuta dentro de una VM Linux va con finales de línea LF,
+# aunque se clone en Windows. Con CRLF, bash falla dentro de la VM con
+# "$'\r': command not found" y un Vagrantfile o un YAML pueden leerse mal.
+* text=auto eol=lf
+
+*.sh         text eol=lf
+Vagrantfile  text eol=lf
+Makefile     text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+*.tf         text eol=lf
+*.c4         text eol=lf
+
+# Binarios: git no debe tocarlos.
+*.png  binary
+*.pdf  binary

@@ -22,3 +22,11 @@ id_*
 
 # Ansible
 infra/ansible/inventory.ini
+infra/ansible/collections/
+
+# Python (make venv)
+.venv/
+__pycache__/
+
+# Salidas generadas (make p1-topology)
+infra/out/

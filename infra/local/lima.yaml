@@ -1,0 +1,43 @@
+# Máquina host de la versión local (capa 1 en un Mac con Apple Silicon).
+#
+# Es el equivalente local de la instancia de Azure o de la VM de Proxmox: una
+# máquina Linux con KVM sobre la que Ansible instala libvirt + Vagrant y donde
+# corren p1, p2 y bonus. Se crea con 'make ENV=lima infra'.
+#
+# Por qué Debian 13 y no Ubuntu: HashiCorp no publica Vagrant para Linux arm64
+# y Ubuntu ya no lo empaqueta. Debian 13 (trixie) sí trae los paquetes
+# vagrant y vagrant-libvirt para arm64 (ver docs/diario.md, 2026-12-02).
+#
+# Los montajes NO se definen aquí porque su ruta depende de cada persona: los
+# añade el Makefile con --set al crear la máquina, y son solo las carpetas
+# que el host necesita (HOST_RW_DIRS / HOST_RO_DIRS), nunca el repo entero.
+base: template:debian-13
+
+# vz = Virtualization.framework de Apple. Es el único tipo de VM de Lima que
+# ofrece virtualización anidada, y solo en chips M3 o posteriores con
+# macOS 15 o superior. Sin esto no existe /dev/kvm dentro y Vagrant no puede
+# crear las máquinas de p1.
+vmType: vz
+nestedVirtualization: true
+
+# Dimensionado para p1 (2 VMs) o p2 (1 VM) más K3d de p3. El bonus (GitLab)
+# necesitará más memoria: se sube con 'make ENV=lima infra LIMA_MEMORY=12'.
+cpus: 4
+memory: 8GiB
+disk: 60GiB
+
+# La plantilla base de Lima instala containerd para usar nerdctl. Aquí sobra:
+# Docker lo instala Ansible (rol docker), igual que en las otras versiones.
+containerd:
+  system: false
+  user: false
+
+# El resolver DNS de Lima, con ipv6 en false (valor por defecto), contesta
+# SERVFAIL a toda consulta AAAA en lugar de "no hay registros". El dnsmasq de
+# libvirt no reenvía ese SERVFAIL y la VM de p1 espera hasta el timeout: glibc
+# lo esconde reintentando con IPv4, pero el resolver de Go de containerd
+# falla, y K3s no puede descargar ninguna imagen (docs/diario.md, 2026-12-15).
+hostResolver:
+  ipv6: true
+
+mounts: []
