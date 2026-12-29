@@ -1,0 +1,7 @@
+# Dependencias Python del cliente (capa 0). Se instalan en .venv con
+# `make venv`, nunca en el Python del sistema.
+#
+# Versión fijada exacta: es la que se ha probado contra los roles. ansible-core
+# 2.20 exige Python >= 3.12, por eso el Makefile fija PY_VERSION y no usa el
+# python3 del sistema (Ubuntu 22.04 trae 3.10).
+ansible-core==2.20.12
