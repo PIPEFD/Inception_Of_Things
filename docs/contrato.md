@@ -77,6 +77,6 @@ Cada casilla, después de `vagrant destroy -f` y `vagrant up`. Se apunta en
 
 | Versión | Lima + libvirt (arm64) | Campus + VirtualBox (x86) |
 |---|---|---|
-| `fix/p1-dbonilla` (Debian) | ✔ 2026-12-29, sin las correcciones del contrato | pendiente |
+| `fix/p1-dbonilla` (Debian) | ✔ 2026-12-29, con el contrato (K3s v1.37.3, 55 s) | pendiente |
 | `p1_cbustama` (Rocky) | pendiente (box x86 en el Vagrantfile) | pendiente |
 | `feat/p1` (entrega) | pendiente | **obligatorio antes de la defensa** |
