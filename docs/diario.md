@@ -379,3 +379,86 @@ dbonillasw   Ready   <none>                 192.168.56.111   v1.27.4+k3s1
 **Notas.** El token vive en `p1/.vagrant/k3s_token` (permisos `600`, ignorado
 por `.gitignore`) y sobrevive a `vagrant destroy`: es uno por entorno, no uno
 por VM. Para rotarlo, borra el archivo antes del `up`.
+
+---
+
+## 2026-12-15 · Nodos Ready y ningún pod en marcha: el DNS no resolvía IPv6
+
+**Síntoma.** `make p1-check` en verde, los dos nodos `Ready`. Pero al
+documentar la red, `kubectl get pods -A` mostró todos los pods de
+`kube-system` (coredns, traefik, metrics-server, local-path) en
+`ContainerCreating` desde hacía 66 minutos. Los eventos decían
+`FailedCreatePodSandBox ... failed to pull image "rancher/mirrored-pause:3.6"
+... dial tcp: lookup registry-1.docker.io: Try again`.
+
+**Causa.** La resolución DNS pasa por tres saltos: VM → dnsmasq de libvirt
+(192.168.121.1) → resolver de Lima (192.168.5.2) → Mac. Medido con `dig` en
+cada salto:
+
+| Servidor | A | AAAA |
+|---|---|---|
+| Lima (192.168.5.2) | NOERROR | **SERVFAIL** (para cualquier nombre) |
+| libvirt (192.168.121.1) | NOERROR | **sin respuesta** (timeout) |
+
+Con su valor por defecto (`hostResolver.ipv6: false`), Lima contesta SERVFAIL
+a las consultas AAAA en vez de "no hay registros". dnsmasq no reenvía ese
+SERVFAIL y la VM espera hasta el timeout. glibc lo disimula: tras 5 s sigue
+con la respuesta A (por eso `curl` funcionaba, en 6 s). containerd usa el
+resolver de Go, que pide A y AAAA a la vez y da error si una falla: K3s no
+podía descargar ni la imagen `pause`, base de todos los pods.
+
+**Solución.** `hostResolver: { ipv6: true }` en `infra/local/lima.yaml`. Para
+la VM ya creada: `vagrant halt`, `limactl stop`, `limactl edit --set
+'.hostResolver.ipv6 = true'` y `limactl start`. Un minuto después de `make
+p1`, los 8 pods de `kube-system` estaban `Running` o `Completed`.
+
+**Verificación.** Desde `iot-local`, `dig @192.168.5.2` y `dig
+@192.168.121.1` de `registry-1.docker.io` en A y AAAA dan `NOERROR` (con
+alguna VM de p1 encendida, si no la red de libvirt no existe). `make p1-check`
+tiene un paso nuevo: los pods de `kube-system` deben estar `Completed` o
+`Running` con todos sus contenedores listos (`n/n`), con hasta 180 s de
+espera tras un `up`. `dig` lo instala ahora el rol `common`.
+
+**Lección.** Igual que con `sh -n`: un estado verde de un nivel (nodo
+`Ready`) no demuestra que funcione el nivel de arriba (pods). El check tiene
+que mirar lo que de verdad se usa. Detalle de la red en `docs/red.md`.
+
+---
+
+## 2026-12-15 · `make rebuild` no reconstruía p1, y `verify` podía mentir
+
+**Síntoma.** Tras `make rebuild`, `p1-check` paró con `box 'iot/debian13' no
+está instalada en el host`.
+
+**Causa.** Dos fallos del Makefile:
+
+- `rebuild` era `destroy infra provision verify`. Al borrar la VM de Lima se
+  pierden la box y las VMs de p1, que viven dentro, y nada las volvía a crear
+  antes de comprobar.
+- `p2-check` y `p3-check` solo hacían `echo "TODO"`, que sale con 0. Con p1 en
+  verde, `make verify` habría dicho "Todo verificado" sin mirar p2 ni p3.
+
+Al repetir la prueba apareció un tercero, en el paso de pods que añadimos
+hoy a `p1-check`: justo después de un `up` pasaba con 5 pods. Los de
+traefik no existen hasta que termina el Job `helm-install-traefik`, así que
+el check daba por bueno un cluster a medio arrancar.
+
+**Solución.** `rebuild: destroy infra provision check-host box p1 p1-check`,
+con un comentario sobre dónde entra p2 (detrás de `p1-down`, por la IP
+compartida). Los checks sin escribir fallan con "sin implementar". El paso de
+pods espera primero a que todos los Jobs de `kube-system` terminen.
+
+**Verificación.** Lima recreada por `rebuild` trae `hostResolver.ipv6: true` y
+`dig` (rol `common`). Luego `make p1-down && make p1 && make p1-check`: `up`
+en 62 s, check en verde con los 8 pods, 100 s en total. Falta cronometrar un
+`make rebuild` completo de una vez (issue #13).
+
+**Añadido (mismo día).** El siguiente `make rebuild` paró en `box` con
+`curl: (56) OpenSSL ... unexpected eof while reading`: el servidor de Debian
+cortó la descarga de la imagen (~337 MB) a mitad. El script no reintentaba y,
+al repetir, empezaba de cero. Ahora `curl` usa `--retry-all-errors` (con solo
+`--retry` no se reintentan los cortes) y descarga a un `.part` que se reanuda
+con `-C -`. Si la suma SHA512 final no coincide, la imagen se borra para no
+reanudar sobre algo corrupto. Probado con la imagen cortada que había quedado
+en caché: reanudó de 325,6 a 337,1 MB, pasó la suma, box en 71 s, y después
+`make p1 && make p1-check` en verde (8 pods) en 106 s.

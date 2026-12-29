@@ -32,4 +32,12 @@ containerd:
   system: false
   user: false
 
+# El resolver DNS de Lima, con ipv6 en false (valor por defecto), contesta
+# SERVFAIL a toda consulta AAAA en lugar de "no hay registros". El dnsmasq de
+# libvirt no reenvía ese SERVFAIL y la VM de p1 espera hasta el timeout: glibc
+# lo esconde reintentando con IPv4, pero el resolver de Go de containerd
+# falla, y K3s no puede descargar ninguna imagen (docs/diario.md, 2026-12-15).
+hostResolver:
+  ipv6: true
+
 mounts: []

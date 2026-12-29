@@ -181,7 +181,7 @@ SSH = ssh $(SSH_OPTS) $(SSH_DEST)
 export ADMIN_USER SSH_KEY
 
 .PHONY: help foundations status infra host-ip inventory provision check-host box \
-        p1 p1-check p1-down p2 p2-check p3 p3-check verify \
+        p1 p1-check p1-topology p1-down p2 p2-check p3 p3-check verify \
         ssh tunnel start stop destroy rebuild require-host
 
 # ─── Ayuda ────────────────────────────────────────────────────
@@ -292,6 +292,17 @@ p1-check: require-host ## Verifica p1 contra el subject, paso a paso (config, VM
 	$(call log_section,p1: verificación)
 	@HOST_SSH="$(SSH)" REMOTE="$(REMOTE)" infra/checks/p1.sh
 
+# Mapa de la red de p1 sacado del estado real (host, VMs, Kubernetes), con
+# comprobaciones de lo que dibuja. El .md va a docs/ (GitHub dibuja el
+# Mermaid); el .html, a infra/out/ (ignorado por git) y se abre solo.
+P1_TOPOLOGY_MD   ?= docs/p1-topologia.md
+P1_TOPOLOGY_HTML ?= infra/out/p1-topologia.html
+p1-topology: require-host ## Dibuja la red real de p1 (interfaces, VXLAN, pods, Services) y la comprueba
+	$(call log_section,p1: topología)
+	@HOST_SSH="$(SSH)" REMOTE="$(REMOTE)" OUT_MD="$(P1_TOPOLOGY_MD)" \
+	  OUT_HTML="$(P1_TOPOLOGY_HTML)" infra/tools/p1-topology.sh; rc=$$?; \
+	 $(OPEN_CMD) $(P1_TOPOLOGY_HTML) >/dev/null 2>&1 || true; exit $$rc
+
 # p1 y p2 usan la misma IP (192.168.56.110): no pueden estar arriba a la vez.
 p1-down: require-host ## Destruye las VMs de p1
 	$(SSH) 'cd $(REMOTE)/p1 && vagrant destroy -f'
@@ -300,17 +311,19 @@ p2: require-host box ## Levanta el nodo único con las tres apps y el Ingress
 	$(call log_section,p2: tres apps tras el Ingress)
 	$(SSH) 'cd $(REMOTE)/p2 && vagrant up'
 
+# Mientras no esté escrita, la verificación FALLA: un check que imprime TODO
+# y sale con 0 haría que 'make verify' dijera "Todo verificado" sin mirar p2.
 p2-check: require-host ## Verifica el enrutado por cabecera Host (app1, app2, default)
-	@# TODO: curl -H "Host: app1.com" 192.168.56.110 y comprobar la respuesta
-	@echo "TODO: verificación p2"
+	@# Pendiente: curl -H "Host: app1.com" 192.168.56.110 y comprobar la respuesta
+	@printf "$(C_RED)p2-check sin implementar$(C_RESET)\n"; exit 1
 
 p3: require-host ## Crea el clúster k3d con Argo CD y la aplicación en dev
 	$(call log_section,p3: K3d + Argo CD)
 	$(SSH) 'cd $(REMOTE)/p3 && ./scripts/install.sh && ./scripts/deploy.sh'
 
 p3-check: require-host ## Comprueba los namespaces y la versión desplegada
-	@# TODO: kubectl get ns, kubectl get pods -n dev, curl a la app
-	@echo "TODO: verificación p3"
+	@# Pendiente: kubectl get ns, kubectl get pods -n dev, curl a la app
+	@printf "$(C_RED)p3-check sin implementar$(C_RESET)\n"; exit 1
 
 verify: check-host p1-check p2-check p3-check ## Ejecuta todas las verificaciones
 	$(call log_section,Verificación completa)
@@ -324,7 +337,11 @@ tunnel: require-host ## Acceso a la interfaz de Argo CD (localhost:8080)
 	@( sleep 1 && $(OPEN_CMD) http://localhost:8080 >/dev/null 2>&1 & )
 	$(foundation_tunnel)
 
-rebuild: destroy infra provision verify ## Prueba de reproducibilidad completa desde cero
+# Desde cero: borra el host, lo recrea y levanta y comprueba cada parte que
+# ya tiene criterio de cierre. 'box' y 'p1' van explícitos porque al borrar
+# el host se pierden la box y las VMs (viven dentro de él). Cuando p2 exista
+# se añade aquí, detrás de p1-down: p1 y p2 comparten 192.168.56.110.
+rebuild: destroy infra provision check-host box p1 p1-check ## Prueba de reproducibilidad completa desde cero
 	$(call log_section,Reconstrucción completa)
 	@printf "$(C_GREEN)$(C_BOLD)Reconstrucción terminada.$(C_RESET)\n"
 

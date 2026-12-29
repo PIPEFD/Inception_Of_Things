@@ -13,6 +13,10 @@
       - curl
       - net-tools
       - ufw
+      # dig: para diagnosticar la cadena DNS VM → libvirt → cimentación sin
+      # depender del resolver de glibc, que esconde fallos tras reintentos
+      # (docs/diario.md, 2026-12-15).
+      - bind9-dnsutils
     state: present
 
 # Defensa en profundidad: todo cerrado hacia dentro salvo SSH. Aunque la

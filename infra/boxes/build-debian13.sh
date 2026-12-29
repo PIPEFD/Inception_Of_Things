@@ -68,16 +68,29 @@ trap 'rm -rf "$WORK"' EXIT
 # La imagen se guarda en caché; la suma SHA512 se descarga siempre y se
 # comprueba siempre. Una imagen corrupta o cambiada a medias da errores
 # extraños mucho más tarde (fallo silencioso), así que se corta aquí.
+#
+# El servidor de Debian a veces corta la conexión a mitad de la imagen
+# (curl: error 56, "unexpected eof while reading"; diario 2026-12-15). Por
+# eso se reintenta (--retry-all-errors incluye los cortes, --retry solo no)
+# y se descarga a un .part que se reanuda (-C -) en vez de empezar de cero.
+# Solo pasa a llamarse $IMAGE cuando la descarga termina.
+RETRY=(--retry 5 --retry-delay 3 --retry-all-errors)
 log "Descargando sumas SHA512 de $DEBIAN_DIR"
-curl -fsSL "$DEBIAN_DIR/SHA512SUMS" -o "$WORK/SHA512SUMS"
+curl -fsSL "${RETRY[@]}" "$DEBIAN_DIR/SHA512SUMS" -o "$WORK/SHA512SUMS"
 grep " ${IMAGE}\$" "$WORK/SHA512SUMS" > "$WORK/image.sha512" \
   || die "$IMAGE no aparece en SHA512SUMS"
 
 if ! (cd "$CACHE" && sha512sum --status -c "$WORK/image.sha512" 2>/dev/null); then
+  # Una imagen incompleta de una versión anterior del script: se reanuda.
+  [ -f "$CACHE/$IMAGE" ] && mv "$CACHE/$IMAGE" "$CACHE/$IMAGE.part"
   log "Descargando $IMAGE"
-  curl -fL --progress-bar "$DEBIAN_DIR/$IMAGE" -o "$CACHE/$IMAGE"
+  curl -fL --progress-bar "${RETRY[@]}" -C - "$DEBIAN_DIR/$IMAGE" -o "$CACHE/$IMAGE.part" \
+    || die "no se pudo descargar $IMAGE (vuelve a ejecutar: se reanuda donde se quedó)"
+  mv "$CACHE/$IMAGE.part" "$CACHE/$IMAGE"
+  # Si la suma no coincide, la imagen está mal entera: se borra para que la
+  # próxima vez no se intente reanudar sobre ella.
   (cd "$CACHE" && sha512sum --status -c "$WORK/image.sha512") \
-    || die "la suma SHA512 de $IMAGE no coincide"
+    || { rm -f "$CACHE/$IMAGE"; die "la suma SHA512 de $IMAGE no coincide (borrada, vuelve a ejecutar)"; }
 fi
 log "Imagen verificada: $IMAGE"
 

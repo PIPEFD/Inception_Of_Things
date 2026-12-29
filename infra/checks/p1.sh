@@ -6,7 +6,7 @@
 # usarla mientras el Vagrantfile crece:
 #   1. Configuración   el Vagrantfile es válido y declara lo que pide el subject
 #   2. Máquinas        las dos VMs existen, con su nombre, IP, CPU y memoria
-#   3. K3s             server en S, agent en SW, los dos nodos Ready
+#   3. K3s             server en S, agent en SW, nodos Ready y pods del sistema en marcha
 #
 # Un paso solo se ejecuta si el anterior está bien: si las máquinas no
 # existen, no tiene sentido mirar K3s. Sale con código 1 si algo falla.
@@ -144,6 +144,46 @@ for pair in "$server:$SERVER_IP" "$worker:$WORKER_IP"; do
     [ "$nip" = "$ip" ] && pass "nodo $n anuncia $nip" || fail "nodo $n anuncia $nip, se esperaba $ip (¿--node-ip / --flannel-iface=eth1?)"
   fi
 done
+
+# Nodos Ready no basta: el 2026-12-15 los dos nodos estaban Ready y ningún
+# pod había arrancado en una hora porque el DNS no resolvía docker.io. Los
+# pods de kube-system (coredns, traefik...) necesitan descargar imágenes y
+# hablar entre nodos por flannel: si están Running, el cluster funciona de
+# verdad. Tras un 'make p1' recién hecho tardan en descargar, así que se
+# espera hasta POD_WAIT segundos. El script va por stdin para no pelear con
+# tres niveles de comillas (cliente → host → VM).
+#
+# Además hay que esperar a los Jobs (helm-install-traefik...): los pods de
+# traefik no existen hasta que el Job termina, y mirar antes daría por bueno
+# un cluster a medio arrancar. Sin Jobs (traefik desactivado) no se espera.
+POD_WAIT=${POD_WAIT:-180}
+pods=$($HOST_SSH "cd '$DIR' && vagrant ssh $server -c 'sudo bash -s'" 2>&1 <<EOF
+for i in \$(seq 1 $((POD_WAIT / 5))); do
+  jobs=\$(kubectl get jobs -n kube-system -o jsonpath='{range .items[*]}{.metadata.name}={.status.succeeded}{"\\n"}{end}' 2>/dev/null | grep -v '=1\$')
+  out=\$(kubectl get pods -n kube-system --no-headers 2>/dev/null)
+  bad=\$(awk '{split(\$2,r,"/")} !(\$3=="Completed" || (\$3=="Running" && r[1]==r[2]))' <<<"\$out")
+  [ -z "\$jobs" ] && [ -n "\$out" ] && [ -z "\$bad" ] && break
+  sleep 5
+done
+echo "\$out"
+echo "--- eventos"
+kubectl get events -n kube-system --field-selector type=Warning \
+  -o custom-columns=R:.reason,M:.message --no-headers 2>/dev/null | tail -n 2 | cut -c1-200
+EOF
+)
+pod_list=$(sed '/^--- eventos/,$d' <<<"$pods" | grep -E '^[a-z0-9-]+ +[0-9]+/[0-9]+ ')
+# Vale un pod Completed (los helm-install) o Running con todos sus
+# contenedores listos: "traefik 0/1 Running" aún no sirve tráfico.
+stuck=$(awk '{split($2,r,"/")} !($3=="Completed" || ($3=="Running" && r[1]==r[2]))' <<<"$pod_list")
+if [ -z "$pod_list" ]; then
+  fail "no se pueden listar los pods de kube-system"; info "$pods"
+elif [ -n "$stuck" ]; then
+  fail "pods de kube-system sin arrancar tras ${POD_WAIT}s (¿DNS? ¿red entre nodos?):"
+  while read -r l; do info "$l"; done <<<"$(awk '{print $1, $2, $3}' <<<"$stuck")"
+  info "último aviso:"; info "$(sed -n '/^--- eventos/,$p' <<<"$pods" | sed 1d | tail -n 1)"
+else
+  pass "pods de kube-system en marcha ($(wc -l <<<"$pod_list" | tr -d ' '))"
+fi
 
 if [ "$fails" -gt 0 ]; then
   printf '\n\033[31m%d comprobación(es) fallida(s).\033[0m\n' "$fails"; exit 1
