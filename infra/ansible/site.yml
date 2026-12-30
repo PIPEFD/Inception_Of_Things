@@ -4,15 +4,21 @@
 # plugin vagrant-libvirt se compila al instalarse y necesita libvirt-dev,
 # que pone el rol kvm.
 #
-# El mismo playbook sirve para las cuatro cimentaciones (infra/make/*.mk):
+# El mismo playbook sirve para todas las cimentaciones (infra/make/*.mk):
 #   lima        Debian 13 arm64  (VM de Lima en un Mac con Apple Silicon)
-#   virtualbox  Ubuntu x86_64    (VM de VirtualBox en Ubuntu o WSL2)
+#   native      esta máquina: Ubuntu en WSL2 (libvirt, con sudo) o el
+#               ordenador del campus (VirtualBox, sin sudo)
 #   proxmox     Ubuntu x86_64    (VM dentro del nodo Proxmox)
 #   azure       Ubuntu x86_64    (instancia de Azure, retirada)
+#
+# Dos plays, según si el host deja usar sudo. Quien no puede (el campus) está
+# en el grupo iot_unprivileged, que pone el Makefile: no recibe el primero,
+# que instala paquetes del sistema, y sí el segundo, que lo deja todo en el
+# entorno del proyecto (.venv) sin tocar el sistema (ADR-019).
 # Por eso nada de lo que depende de la arquitectura o de la distribución se
 # escribe a mano en los roles: sale de los facts de abajo.
-- name: Aprovisionar host IoT
-  hosts: iot_host
+- name: Aprovisionar host IoT (con sudo)
+  hosts: iot_host:!iot_unprivileged
   become: true
 
   vars:
@@ -29,3 +35,14 @@
     - vagrant
     - docker
     - k3s-tools
+
+- name: Aprovisionar host IoT (sin sudo, dentro del proyecto)
+  hosts: iot_unprivileged
+  # ansible.cfg pone become = True para todo: aquí se desactiva, porque sin
+  # sudo fallaría ya al recoger los facts.
+  become: false
+  vars:
+    # El Python del .venv del proyecto, no el del sistema.
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  roles:
+    - vagrant-user

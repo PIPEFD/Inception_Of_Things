@@ -1,0 +1,10 @@
+---
+# Versión de Vagrant que se instala dentro del entorno del proyecto.
+vagrant_user_version: "2.4.3"
+# El entorno virtual del proyecto (.venv): Vagrant va a <venv>/bin, que el
+# Makefile ya pone en el PATH. No se toca nada fuera del proyecto. Lo pasa
+# el Makefile en el inventario (iot_venv).
+vagrant_user_prefix: "{{ iot_venv }}"
+# Los exporta el Makefile (ENV=native con VirtualBox). Vacíos = no se tocan.
+vagrant_user_home: "{{ lookup('env', 'VAGRANT_HOME') }}"
+vbox_user_home: "{{ lookup('env', 'VBOX_USER_HOME') }}"

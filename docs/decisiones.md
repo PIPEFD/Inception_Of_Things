@@ -160,3 +160,46 @@ Al revisar cualquier cambio en este repo, el orden de prioridad es:
 
 Restricción dura del subject: nada de secretos en el repositorio. El repo
 público de p3 (y el de bonus si aplica) no debe contener nada de `infra/`.
+
+## ADR-019: Cimentación `native`: la propia máquina es el host
+
+**Contexto.** Cada miembro del equipo trabaja en una plataforma distinta: Mac
+ARM64 (Lima), Ubuntu en WSL2 x86 con libvirt, y los ordenadores del campus
+(Ubuntu 22.04 x86, VirtualBox 7.0.18, sin sudo, sin Vagrant, 50 GB en
+`sgoinfre`). El p1 que se entrega se ejecuta en el campus. Todos deben usar el
+mismo `Makefile` y el mismo Ansible, desde cero, sin pasos a mano.
+
+**Opciones consideradas.**
+- La cimentación `virtualbox` prevista: una VM de Ubuntu con virtualización
+  anidada dentro de VirtualBox y libvirt dentro. En el campus no hay sudo para
+  instalar nada en esa capa, y añadir otro nivel de virtualización no aporta
+  nada.
+- Pasos manuales en el campus (instalar Vagrant a mano). Rompe "todo desde
+  cero con Ansible" y no se puede reproducir.
+- Que el host sea la propia máquina, con el provider que tenga.
+
+**Decisión.** `ENV=native` (por defecto en Linux y WSL):
+- Las órdenes "en el host" se ejecutan en local (`infra/native/run.sh` hace
+  de `ssh`), así recetas y checks no cambian.
+- El provider se detecta: libvirt si `qemu:///system` responde, VirtualBox
+  si no. Vagrant lo recibe por `VAGRANT_DEFAULT_PROVIDER`.
+- Con sudo y libvirt (WSL), Ansible aprovisiona el sistema como en las demás
+  cimentaciones, salvo el cortafuegos: ufw no se toca en el ordenador de
+  nadie (`iot_manage_firewall=false`).
+- Sin sudo (campus), Ansible corre sin `become` (grupo `iot_unprivileged`) y
+  todo queda **dentro del proyecto**: Vagrant en `.venv/bin` (rol
+  `vagrant-user`, AppImage de HashiCorp extraída), boxes en
+  `.data/vagrant.d` (`VAGRANT_HOME`) y configuración y discos de VirtualBox
+  en `.data/virtualbox` (`VBOX_USER_HOME`). No se toca ni `~/.bashrc` ni
+  `~/.config/VirtualBox`.
+
+**Consecuencias.**
+- Los tres entornos ejecutan los mismos objetivos y checks; la matriz de
+  `docs/contrato.md` se llena con resultados comparables.
+- `infra/make/virtualbox.mk` queda como estaba (pendiente); el campus no la
+  necesita.
+- Sin probar todavía ni en WSL ni en el campus: escrito y simulado en el Mac.
+- **El riesgo R1 se materializa:** HCP Vagrant (antes Vagrant Cloud) cierra el
+  2026-12-31. La box de VirtualBox del campus (`bento/debian-13`) venía de
+  ahí. Hay copia oficial descargada el 2026-12-30; falta decidir dónde se
+  aloja para que `vagrant up` la encuentre desde cero.

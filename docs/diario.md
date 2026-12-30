@@ -603,3 +603,44 @@ podía unirse, porque la API todavía no respondía. Reintentó solo y entró.
 - `make p1-check` todo en verde: 969 MB por VM y 2 pods en kube-system
   (coredns y el Job `helm-install-gateway-api-crd`, que es nuevo en 1.37);
 - `make p1-topology` con los 10 checks en verde.
+
+---
+
+## 2026-12-30 · Cimentación `native`, dos falsos negativos más y el cierre de HCP Vagrant
+
+**Contexto.** Cristian trabaja en WSL (x86, libvirt) y eandres en los
+ordenadores del campus (VirtualBox, sin sudo). Escribimos `ENV=native`
+(ADR-019) para que los tres usemos el mismo `Makefile` y el mismo Ansible.
+
+**Problemas encontrados por el camino.**
+
+1. **El montaje de Lima se quedó vacío.** Al crear `feat/p1` desde `main`,
+   git borró `infra/boxes/` (en `main` no existe) y la volvió a crear con los
+   merges. Lima seguía apuntando a la carpeta borrada: `make box` daba
+   "No such file". Con `p1/` no pasó porque `p1/.vagrant/` no está en git y la
+   carpeta nunca se borró. **Solución:** `make stop start`. **Regla:** tras
+   cambiar a una rama donde no existe una carpeta montada, reiniciar Lima.
+2. **ufw en la máquina de otro.** El rol `common` activa ufw con todo
+   cerrado hacia dentro. En una VM dedicada está bien; con `native` sería el
+   WSL de Cristian. Ahora va detrás de `iot_manage_firewall`, que `native`
+   pone a `false`. En Lima se sigue aplicando (`make provision` en verde).
+3. **Falsos negativos de `p1-check` tras reiniciar las VMs.** `k3s-agent`
+   estaba en `activating` esperando a la API del server, que arrancaba a la
+   vez, y el check lo miraba antes. Además, justo tras un reinicio,
+   Kubernetes puede mostrar el nodo `Ready` con el estado anterior (~40 s).
+   Ahora los servicios se miran después de esperar a los nodos, y el agente
+   se espera por su cuenta, con límite. Probado con `vagrant reload` y el
+   check justo detrás: verde a la primera.
+
+**El cierre de HCP Vagrant.** El ADR-018 decía "el registro cierra el
+2026-12-31" sin fuente. Comprobado: HashiCorp cierra HCP Vagrant (antes
+Vagrant Cloud) ese día; desde el 1 de octubre no admite boxes nuevas. El CLI
+sigue. A nosotros no nos afecta en libvirt (`iot/debian13` se construye desde
+`cloud.debian.org`, y la de Rocky viene de `dl.rockylinux.org`), pero sí a la
+box de VirtualBox del campus, `bento/debian-13`, que solo estaba ahí y para
+la que el registro no publica suma. Se descargó la copia oficial el
+2026-12-30 y se calculó su SHA256. Pendiente: dónde alojarla.
+
+**Estado.** `native` escrito; el playbook pasa `--syntax-check` y reparte
+bien los plays (con y sin sudo); en Lima, `provision`, `check-host` y
+`p1-check` en verde. Sin probar en WSL ni en el campus.
