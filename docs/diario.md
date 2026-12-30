@@ -548,3 +548,99 @@ dos nodos estén `Ready`, y mira el túnel después. Probado con
 
 **Estado.** `p1-check` y `p1-topology` en verde con mi p1 (Debian, Lima). Sin
 probar con Rocky ni con VirtualBox.
+
+---
+
+## 2026-12-29 · Mi p1 adaptado al contrato: tres fallos que no daban error
+
+**Contexto.** Adapté mi p1 (Debian 13, Lima) a `docs/contrato.md`, en la rama
+`fix/p1-dbonilla`. Cambios:
+- K3s `v1.27.4` → `v1.37.3+k3s1`, fijada en el Vagrantfile y pasada por `env:`.
+- Token de agente (`AGENT_TOKEN`) en lugar de `K3S_TOKEN`.
+- Configuración en `/etc/rancher/k3s/config.yaml`, no en opciones del instalador.
+- Interfaz privada detectada por la IP.
+- Esperas con límite hasta API y nodo `Ready`.
+- traefik, servicelb, metrics-server y local-storage desactivados en p1.
+- Carpeta compartida desactivada.
+- Las dos máquinas generadas con un bucle sobre una tabla `NODES`.
+
+**Fallos encontrados por el camino, todos silenciosos:**
+
+1. **`File.write` con las opciones de `File.open`.** Se quería crear el token
+   con `WRONLY | CREAT | EXCL` y modo 600, pero con `File.write` Ruby toma
+   el número de las opciones como *texto* y el `0o600` como *posición*, e
+   ignora el bloque. Probado: 384 bytes nulos y luego `2561` (en Linux
+   sería `193`), con permisos 644. El token habría sido fijo, adivinable y
+   legible por todos, y `vagrant up` no habría dado ningún error. Corregido
+   con `File.open`. Comprobado: 64 caracteres hexadecimales, modo 600.
+2. **`[-n "$IFACE" ]` sin espacio.** `[` es un comando: bash buscaba
+   `[-n`, no existía (código 127), y el `|| die` mataba el script aunque
+   la interfaz sí se hubiera encontrado. `bash -n` no lo detecta.
+3. **Lista YAML sin espacio tras el guion** (`-traefik`). YAML lo lee como un
+   único texto, no como una lista: K3s no habría desactivado nada y traefik
+   habría consumido la memoria de la VM de 1024 MB.
+
+Y uno de orden: las guardas `: "${NODE_IP:?…}"` estaban puestas después
+del primer uso de `NODE_IP`. Con `set -u` el script habría muerto antes de
+llegar a ellas, con un mensaje que no dice de dónde debía venir la variable.
+
+**Comprobado.**
+- `tls-san` no hace falta: K3s ya incluye la `node-ip` en el certificado de
+  la API (`openssl x509 … -ext subjectAltName`), tanto en 1.27 como en 1.37.
+- `kubectl` funciona sin `sudo` gracias a `write-kubeconfig-mode: 0640` y
+  `write-kubeconfig-group: vagrant`. Ya no hace falta copiar el kubeconfig
+  a `~/.kube`.
+- Volver a aprovisionar no reinstala nada: 3 s.
+
+**Para la defensa.** Vagrant levanta las dos VMs en paralelo, y el agente
+dijo `listo` *antes* que el servidor: `k3s-agent` estaba activo pero aún no
+podía unirse, porque la API todavía no respondía. Reintentó solo y entró.
+"Servicio activo" no significa "unido al cluster"; eso lo prueba
+`kubectl get nodes` desde el servidor, que es lo que mira `make p1-check`.
+
+**Estado.** Tras `make p1-down && make p1`:
+- `make p1` en 55 s;
+- `make p1-check` todo en verde: 969 MB por VM y 2 pods en kube-system
+  (coredns y el Job `helm-install-gateway-api-crd`, que es nuevo en 1.37);
+- `make p1-topology` con los 10 checks en verde.
+
+---
+
+## 2026-12-30 · Cimentación `native`, dos falsos negativos más y el cierre de HCP Vagrant
+
+**Contexto.** Cristian trabaja en WSL (x86, libvirt) y eandres en los
+ordenadores del campus (VirtualBox, sin sudo). Escribimos `ENV=native`
+(ADR-019) para que los tres usemos el mismo `Makefile` y el mismo Ansible.
+
+**Problemas encontrados por el camino.**
+
+1. **El montaje de Lima se quedó vacío.** Al crear `feat/p1` desde `main`,
+   git borró `infra/boxes/` (en `main` no existe) y la volvió a crear con los
+   merges. Lima seguía apuntando a la carpeta borrada: `make box` daba
+   "No such file". Con `p1/` no pasó porque `p1/.vagrant/` no está en git y la
+   carpeta nunca se borró. **Solución:** `make stop start`. **Regla:** tras
+   cambiar a una rama donde no existe una carpeta montada, reiniciar Lima.
+2. **ufw en la máquina de otro.** El rol `common` activa ufw con todo
+   cerrado hacia dentro. En una VM dedicada está bien; con `native` sería el
+   WSL de Cristian. Ahora va detrás de `iot_manage_firewall`, que `native`
+   pone a `false`. En Lima se sigue aplicando (`make provision` en verde).
+3. **Falsos negativos de `p1-check` tras reiniciar las VMs.** `k3s-agent`
+   estaba en `activating` esperando a la API del server, que arrancaba a la
+   vez, y el check lo miraba antes. Además, justo tras un reinicio,
+   Kubernetes puede mostrar el nodo `Ready` con el estado anterior (~40 s).
+   Ahora los servicios se miran después de esperar a los nodos, y el agente
+   se espera por su cuenta, con límite. Probado con `vagrant reload` y el
+   check justo detrás: verde a la primera.
+
+**El cierre de HCP Vagrant.** El ADR-018 decía "el registro cierra el
+2026-12-31" sin fuente. Comprobado: HashiCorp cierra HCP Vagrant (antes
+Vagrant Cloud) ese día; desde el 1 de octubre no admite boxes nuevas. El CLI
+sigue. A nosotros no nos afecta en libvirt (`iot/debian13` se construye desde
+`cloud.debian.org`, y la de Rocky viene de `dl.rockylinux.org`), pero sí a la
+box de VirtualBox del campus, `bento/debian-13`, que solo estaba ahí y para
+la que el registro no publica suma. Se descargó la copia oficial el
+2026-12-30 y se calculó su SHA256. Pendiente: dónde alojarla.
+
+**Estado.** `native` escrito; el playbook pasa `--syntax-check` y reparte
+bien los plays (con y sin sudo); en Lima, `provision`, `check-host` y
+`p1-check` en verde. Sin probar en WSL ni en el campus.

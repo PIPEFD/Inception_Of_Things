@@ -1,0 +1,112 @@
+---
+# Deja Vagrant listo para un usuario SIN sudo (ordenadores del campus).
+# Corre sin become y todo queda DENTRO del proyecto: Vagrant en .venv/, boxes
+# y VMs en VAGRANT_HOME y VBOX_USER_HOME (los exporta el Makefile). No se
+# modifica ni el sistema ni la configuración del usuario: ni ~/.bashrc, ni
+# ~/.config/VirtualBox. ADR-019.
+#
+# HashiCorp publica Vagrant para Linux como una AppImage dentro de un zip.
+# Se extrae (--appimage-extract) en vez de ejecutarla tal cual: una AppImage
+# necesita FUSE 2, y Ubuntu 22.04 ya no lo trae por defecto.
+
+- name: Vagrant de HashiCorp solo existe para Linux x86_64
+  ansible.builtin.assert:
+    that: ansible_facts.architecture == 'x86_64'
+    fail_msg: >-
+      Sin sudo, Vagrant solo se puede instalar desde la AppImage de HashiCorp,
+      que solo existe para x86_64. Este host es {{ ansible_facts.architecture }}.
+
+- name: El entorno del proyecto existe (make venv)
+  ansible.builtin.stat:
+    path: "{{ vagrant_user_prefix }}/bin"
+  register: vagrant_user_venv
+  failed_when: not vagrant_user_venv.stat.isdir | default(false)
+
+# Sin sudo no se pueden instalar: se comprueba en vez de suponerlas.
+- name: Herramientas del sistema que hacen falta
+  ansible.builtin.shell: "command -v {{ item }}"
+  loop: [unzip, VBoxManage]
+  changed_when: false
+
+- name: ¿Está ya esta versión?
+  ansible.builtin.stat:
+    path: "{{ vagrant_user_prefix }}/opt/vagrant-{{ vagrant_user_version }}/squashfs-root/AppRun"
+  register: vagrant_user_installed
+
+- name: Descargar, comprobar y extraer Vagrant {{ vagrant_user_version }}
+  when: not vagrant_user_installed.stat.exists
+  block:
+    - name: Carpeta temporal
+      ansible.builtin.tempfile:
+        state: directory
+      register: vagrant_user_tmp
+
+    # get_url comprueba la suma contra el fichero SHA256SUMS de HashiCorp.
+    - name: Descargar el zip
+      ansible.builtin.get_url:
+        url: "https://releases.hashicorp.com/vagrant/{{ vagrant_user_version }}/vagrant_{{ vagrant_user_version }}_linux_amd64.zip"
+        checksum: "sha256:https://releases.hashicorp.com/vagrant/{{ vagrant_user_version }}/vagrant_{{ vagrant_user_version }}_SHA256SUMS"
+        dest: "{{ vagrant_user_tmp.path }}/vagrant.zip"
+        mode: "0644"
+
+    - name: Descomprimir
+      ansible.builtin.unarchive:
+        src: "{{ vagrant_user_tmp.path }}/vagrant.zip"
+        dest: "{{ vagrant_user_tmp.path }}"
+        remote_src: true
+
+    - name: Extraer la AppImage
+      ansible.builtin.command:
+        cmd: ./vagrant --appimage-extract
+        chdir: "{{ vagrant_user_tmp.path }}"
+        creates: "{{ vagrant_user_tmp.path }}/squashfs-root/AppRun"
+
+    - name: Directorio de la versión
+      ansible.builtin.file:
+        path: "{{ vagrant_user_prefix }}/opt/vagrant-{{ vagrant_user_version }}"
+        state: directory
+        mode: "0755"
+
+    - name: Colocarla en su versión
+      ansible.builtin.command:
+        cmd: mv squashfs-root "{{ vagrant_user_prefix }}/opt/vagrant-{{ vagrant_user_version }}/"
+        chdir: "{{ vagrant_user_tmp.path }}"
+        creates: "{{ vagrant_user_prefix }}/opt/vagrant-{{ vagrant_user_version }}/squashfs-root"
+  always:
+    - name: Borrar la carpeta temporal
+      ansible.builtin.file:
+        path: "{{ vagrant_user_tmp.path }}"
+        state: absent
+      when: vagrant_user_tmp.path is defined
+
+- name: Vagrant en el bin del entorno
+  ansible.builtin.file:
+    src: "{{ vagrant_user_prefix }}/opt/vagrant-{{ vagrant_user_version }}/squashfs-root/AppRun"
+    dest: "{{ vagrant_user_prefix }}/bin/vagrant"
+    state: link
+
+# Modo 700: en el campus pueden estar en sgoinfre, que otros usuarios recorren.
+- name: Carpetas de boxes y de VirtualBox
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop: "{{ [vagrant_user_home, vbox_user_home] | select | list }}"
+
+# Con VBOX_USER_HOME, VirtualBox guarda su configuración del proyecto ahí y no
+# en ~/.config/VirtualBox: este cambio no afecta a las VMs del usuario.
+- name: Discos de las VMs dentro de VBOX_USER_HOME
+  when: vbox_user_home | length > 0
+  ansible.builtin.command: VBoxManage setproperty machinefolder "{{ vbox_user_home }}/machines"
+  environment:
+    VBOX_USER_HOME: "{{ vbox_user_home }}"
+  changed_when: true
+
+- name: Comprobar la instalación
+  ansible.builtin.command: "{{ vagrant_user_prefix }}/bin/vagrant --version"
+  changed_when: false
+  register: vagrant_user_check
+
+- name: Vagrant listo
+  ansible.builtin.debug:
+    msg: "{{ vagrant_user_check.stdout }} en {{ vagrant_user_prefix }}/bin (fuera de make: source .venv/bin/activate)"

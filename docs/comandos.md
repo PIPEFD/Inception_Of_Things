@@ -53,6 +53,27 @@ solo se cierra si esto pasa en verde.
 
 ---
 
+### En WSL o en el ordenador del campus (`ENV=native`)
+
+El host es la propia máquina (ADR-019). Es la cimentación por defecto en
+Linux y WSL, y el flujo es el mismo:
+
+```sh
+make venv          # Python y Ansible fijados, en .venv
+make infra         # dice qué ha detectado: provider, sudo, qué se aprovisiona
+make provision     # con sudo (WSL): sistema · sin sudo (campus): Vagrant en .venv/bin
+make check-host    # provider, Vagrant, disco y permisos del token
+make p1 && make p1-check
+```
+
+- En el campus, uv sin tocar el shell:
+  `curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh`
+  y `export PATH="$HOME/.local/bin:$PATH"` solo en esa terminal.
+- Con VirtualBox, boxes y discos van a `.data/` del proyecto. Si no cabe:
+  `make IOT_DATA=/sgoinfre/<ruta>/iot-data ...`.
+- Fuera de `make`, `source .venv/bin/activate` deja `vagrant` en el PATH.
+- `make destroy` no borra nada con `native`: el host es tu ordenador.
+
 ## 2. Objetivos del Makefile
 
 | Objetivo | Qué hace | Estado |

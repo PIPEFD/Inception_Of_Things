@@ -66,13 +66,21 @@ else
   fail "se esperan dos máquinas <login>S y <login>SW; hay: $(tr '\n' ' ' <<<"$names")"
 fi
 
-box=$(host "awk -F'\"' '/^ *BOX *=|config.vm.box *=/{print \$2; exit}' Vagrantfile")
-# Vale cualquier provider (libvirt en Lima, virtualbox en el campus):
-# se dice cuál, pero no se exige uno.
-if boxline=$(host 'vagrant box list' | grep "^${box} "); then
-  pass "box '$box' instalada ($(sed 's/^[^(]*(\([^,]*\),.*/\1/' <<<"$boxline" | head -n1))"
+# La box depende del provider: iot/debian13 en libvirt, y la que diga el
+# bloque provider "virtualbox" (override.vm.box) en VirtualBox. Se leen
+# todas las del Vagrantfile y vale la que esté instalada para el provider
+# activo. Con VirtualBox, si aún no está, no es un fallo: la descarga
+# Vagrant en el primer 'vagrant up'.
+provider=${VAGRANT_DEFAULT_PROVIDER:-libvirt}
+boxes=$(host "grep -oE 'vm\.box *= *\"[^\"]+\"' Vagrantfile | sed -E 's/.*\"([^\"]+)\"/\1/'; awk -F'\"' '/^ *BOX *=/{print \$2}' Vagrantfile" | sort -u)
+installed=$(host 'vagrant box list' | awk -v p="$provider" '$0 ~ "\\(" p "," {print $1}')
+found=$(grep -Fxf <(printf '%s\n' "$installed") <<<"$boxes" | head -n1)
+if [ -n "$found" ]; then
+  pass "box '$found' instalada ($provider)"
+elif [ "$provider" = virtualbox ]; then
+  pass "box para virtualbox aún no descargada: la baja 'vagrant up' ($(tr '\n' ' ' <<<"$boxes"))"
 else
-  fail "box '$box' no está instalada en el host (¿make box? ¿nombre correcto?)"
+  fail "ninguna box del Vagrantfile ($(tr '\n' ' ' <<<"$boxes")) instalada para $provider (¿make box?)"
 fi
 
 if host "grep -qE 'synced_folder' Vagrantfile"; then
@@ -143,18 +151,10 @@ stop_if_failed
 # ── 3. K3s ──────────────────────────────────────────────────────────
 step "3. K3s (cuando existan scripts/)"
 
-# Una sesión por máquina: servicio, kubectl y por dónde sale el túnel de
-# flannel. Se mira el túnel DESPUÉS de esperar a los nodos: justo tras un
-# 'make p1' que solo arranca las VMs, flannel.1 tarda unos segundos en
-# aparecer y el check daría un falso negativo (visto el 2026-12-29).
+# Primero se espera a los nodos; servicios y túnel se miran después: justo
+# tras arrancar las VMs, k3s-agent y flannel.1 tardan unos segundos y
+# mirarlos antes da falsos negativos (vistos el 2026-12-29).
 vxdev='ip -d link show flannel.1 2>/dev/null | grep -o " dev [^ ]*" | head -n1 | cut -d" " -f3'
-
-out=$(host "vagrant ssh $server -c 'sudo systemctl is-active k3s; command -v kubectl'")
-grep -qx active <<<"$out" && pass "$server: k3s (server) activo" || fail "$server: el servicio k3s no está activo"
-grep -q kubectl <<<"$out"   && pass "$server: kubectl instalado"  || fail "$server: falta kubectl (lo pide el subject)"
-
-out=$(host "vagrant ssh $worker -c 'sudo systemctl is-active k3s-agent'")
-grep -qx active <<<"$out" && pass "$worker: k3s-agent activo" || fail "$worker: el servicio k3s-agent no está activo"
 
 # Esperar con límite a que los dos nodos estén Ready (NODE_WAIT segundos).
 NODE_WAIT=${NODE_WAIT:-90}
@@ -178,6 +178,19 @@ for pair in "$server:$SERVER_IP" "$worker:$WORKER_IP"; do
     [ "$nip" = "$ip" ] && pass "nodo $n anuncia $nip" || fail "nodo $n anuncia $nip, se esperaba $ip (¿node-ip?)"
   fi
 done
+
+# Los servicios se miran DESPUÉS de esperar a los nodos: tras reiniciar las
+# VMs, k3s-agent sigue en "activating" mientras espera a que la API del
+# server (que arranca a la vez) responda. Mirarlo antes daba un falso
+# negativo (visto el 2026-12-29).
+out=$(host "vagrant ssh $server -c 'sudo systemctl is-active k3s; command -v kubectl'")
+grep -qx active <<<"$out" && pass "$server: k3s (server) activo" || fail "$server: el servicio k3s no está activo"
+grep -q kubectl <<<"$out"   && pass "$server: kubectl instalado"  || fail "$server: falta kubectl (lo pide el subject)"
+
+# El agente se espera además por su cuenta: tras un reinicio, Kubernetes
+# puede seguir mostrando el nodo Ready con el estado de antes (~40 s).
+out=$(host "vagrant ssh $worker -c 'for i in \$(seq 1 $((NODE_WAIT / 5))); do systemctl is-active --quiet k3s-agent && break; sleep 5; done; sudo systemctl is-active k3s-agent'")
+grep -qx active <<<"$out" && pass "$worker: k3s-agent activo" || fail "$worker: el servicio k3s-agent no está activo"
 
 # El túnel debe ir por la interfaz de la red privada: si va por la de
 # gestión, los nodos salen Ready pero los pods de nodos distintos no se

@@ -135,11 +135,16 @@ endef
 #   VAULT_ARGS             argumentos de vault para ansible-playbook
 # Recetas (define): foundation_up, foundation_start, foundation_stop,
 #   foundation_destroy, foundation_after_provision, foundation_tunnel
-# Opcional: BOOTSTRAP_EXTRA (objetivos extra de 'make bootstrap').
+# Opcionales (tienen valor por defecto, más abajo):
+#   SSH                    cómo se ejecuta una orden en el host (native: en local)
+#   foundation_provision   cómo se aprovisiona (por defecto: Ansible por SSH)
+#   foundation_check_host  cómo se comprueba el host (por defecto: kvm-ok)
+#   NATIVE_SKIP_BOX        no vacío: 'make box' no construye nada
+#   BOOTSTRAP_EXTRA        objetivos extra de 'make bootstrap'
 #
 # Por defecto se elige la que corresponde al cliente, para que nadie tenga
-# que editar nada: Mac → lima, Linux → virtualbox. En WSL no hay una
-# evidente, así que hay que decirla (ENV=proxmox, por ejemplo).
+# que editar nada: Mac → lima (Apple Silicon no tiene VirtualBox útil);
+# Linux y WSL → native (la propia máquina es el host, ADR-019).
 FOUNDATIONS := $(sort $(basename $(notdir $(wildcard infra/make/*.mk))))
 
 # Lo ÚNICO del repo que tiene que estar dentro del host, bajo $(REMOTE). Todo
@@ -154,8 +159,8 @@ HOST_RO_DIRS := infra/boxes
 
 ifeq ($(CLIENT_OS),macos)
   DEFAULT_ENV := lima
-else ifeq ($(CLIENT_OS),linux)
-  DEFAULT_ENV := virtualbox
+else
+  DEFAULT_ENV := native
 endif
 ENV ?= $(DEFAULT_ENV)
 
@@ -174,7 +179,22 @@ endif
 
 include infra/make/$(ENV).mk
 
-SSH = ssh $(SSH_OPTS) $(SSH_DEST)
+SSH ?= ssh $(SSH_OPTS) $(SSH_DEST)
+
+# Valores por defecto de los enganches opcionales: lo que hacen las
+# cimentaciones con un host remoto. native los sustituye.
+ifndef foundation_provision
+define foundation_provision
+	cd $(ANSIBLE_DIR) && ansible-playbook -i inventory.ini site.yml $(VAULT_ARGS)
+endef
+endif
+ifndef foundation_check_host
+# Ruta completa: kvm-ok está en /usr/sbin, que no entra en el PATH de una
+# sesión SSH no interactiva de un usuario normal (al menos en Debian).
+define foundation_check_host
+	$(SSH) '/usr/sbin/kvm-ok'
+endef
+endif
 
 # Los lee Ansible vía lookup('env', ...) en group_vars/iot_host.yml: una
 # sola fuente de verdad, la cimentación activa.
@@ -267,20 +287,22 @@ inventory: require-host ## Genera el inventario de Ansible desde la cimentación
 
 provision: require-host inventory ## Instala KVM, Vagrant, Docker y kubectl en el host
 	$(call log_section,Aprovisionando el host ($(ENV)))
-	cd $(ANSIBLE_DIR) && ansible-playbook -i inventory.ini site.yml $(VAULT_ARGS)
+	$(foundation_provision)
 	$(foundation_after_provision)
 
 check-host: require-host ## Verifica que el host puede virtualizar
-	@# Ruta completa: kvm-ok está en /usr/sbin, que no entra en el PATH de una
-	@# sesión SSH no interactiva de un usuario normal (al menos en Debian).
-	$(SSH) '/usr/sbin/kvm-ok'
+	$(foundation_check_host)
 
 # ─── Capa 3: el proyecto ───────────────────────────────────────
 # Construye la box iot/debian13 dentro del host (ADR-018). Si ya existe no
 # hace nada, por eso p1 y p2 pueden depender de ella sin coste.
 box: require-host ## Construye la box de Vagrant iot/debian13 en el host
 	$(call log_section,Box iot/debian13)
+ifneq ($(NATIVE_SKIP_BOX),)
+	@echo "Con VirtualBox no se construye: Vagrant descarga la box del bloque provider \"virtualbox\" del Vagrantfile."
+else
 	$(SSH) 'cd $(REMOTE) && FORCE=$(FORCE) infra/boxes/build-debian13.sh'
+endif
 
 p1: require-host box ## Levanta el clúster de dos nodos (K3s server + agent)
 	$(call log_section,p1: K3s server + agent)
